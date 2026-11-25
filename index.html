@@ -687,7 +687,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=90; var APP_DATE='05/11/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=91; var APP_DATE='24/11/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -3254,6 +3254,10 @@ html.af body>.afBar{background-color:rgba(28,28,30,0.74)!important}
 /* placa continua placa: branca com letra preta */
 :root:is(#escA,html) body:is(#escB,body) .plate,:root:is(#escA,html) body:is(#escB,body) .card .plate input{background:#F2F2F2!important;color:#111!important}
 :root:is(#escA,html) body:is(#escB,body) .plate .bar{background:#174A8C!important}
+/* v91 (Hudson 24/11): placa dentro da lista "Escolher o carro" igual à placa do card (o estilo dos campos da folha a deixava escura) */
+:root:is(#escA,html) body:is(#escB,body) .sheet .plate input{background:transparent!important;color:#111!important;-webkit-text-fill-color:#111!important;opacity:1!important}
+:root:is(#escA,html) body:is(#escB,body) .ccRow .plate{border:0!important;border-radius:7px!important;box-shadow:0 0 0 1.5px #3E434A,0 2px 0 #C9CDD3,0 4px 8px -2px rgba(13,20,36,.25)!important;background:linear-gradient(#fff,#F1F3F6)!important;overflow:hidden}
+:root:is(#escA,html) body:is(#escB,body) .ccRow .plate .bar{background:linear-gradient(#2357A6,#163F86)!important}
 
 /* topo sólido: no iPhone o vidro fosco do topo deixava o título e o "sincronizado" borrados */
 :root:is(#escA,html) body:is(#escB,body) header,:root:is(#escA,html) body:is(#escB,body) header.afHead,:root:is(#escA,html) body:is(#escB,body)>header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#000!important}
