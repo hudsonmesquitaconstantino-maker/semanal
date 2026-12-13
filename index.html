@@ -687,7 +687,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=91; var APP_DATE='24/11/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=92; var APP_DATE='13/12/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -1137,7 +1137,7 @@ function render(){
     +(e.s==='pend'&&e.v>0?'<button class="st part" onclick="openPartial(\''+d.id+'\',\''+e.id+'\')" title="Pagamento parcial">💰</button>':'')
     +'<button class="st '+e.s+'" onclick="tgl(\''+d.id+'\',\''+e.id+'\')">'+(e.s==='paid'?'✅':'❌')+'</button><button class="del" onclick="delEnt(\''+d.id+'\',\''+e.id+'\')">×</button></div>';
   });
-  notesAtivas(d).forEach(function(n){if(String(n.id).indexOf('mes_')===0){html+='<div class="note amNote"><div class="amTx">'+esc(n.t)+'</div><button class="del" onclick="delNote(\''+d.id+'\',\''+n.id+'\')">×</button></div>';return}html+='<div class="note"><input value="'+esc(n.t)+'" placeholder="observação" oninput="noteT(\''+d.id+'\',\''+n.id+'\',this.value)"><button class="del" onclick="delNote(\''+d.id+'\',\''+n.id+'\')">×</button></div>'});
+  notesAtivas(d).forEach(function(n){if(/^(mes|ant)_/.test(String(n.id))){html+='<div class="note amNote"><div class="amTx">'+esc(n.t)+'</div><button class="del" onclick="delNote(\''+d.id+'\',\''+n.id+'\')">×</button></div>';return}html+='<div class="note"><input value="'+esc(n.t)+'" placeholder="observação" oninput="noteT(\''+d.id+'\',\''+n.id+'\',this.value)"><button class="del" onclick="delNote(\''+d.id+'\',\''+n.id+'\')">×</button></div>'});
   html+='</div><div class="card-actions"><button class="mini" onclick="addEnt(\''+d.id+'\')">+ Valor</button><button class="mini" onclick="addNote(\''+d.id+'\')">+ Observação</button><button class="mini danger" onclick="delDriver(\''+d.id+'\')">Remover</button></div></div>';
  });
  if(!html&&filter!=='all')html='<div class="empty">'+(filter==='pend'?'Ninguém com pendência 🎉':'Ninguém pagou ainda')+'</div>';
@@ -2376,7 +2376,7 @@ function _asValoresGestao(g){
   else if(c.status==='ativo'&&Number(c.semanalPadrao)>0){v=Number(c.semanalPadrao);fonte='cadastro'}
   nomes.push(c.motorista||'');
   nomes=nomes.filter(function(n){return String(n).trim()});
-  if(v>0&&nomes.length)porPlaca[pk]={cents:Math.round(v*100),fonte:fonte,nomes:nomes,mes:mes,semanal:v};
+  if(v>0&&nomes.length)porPlaca[pk]={cents:Math.round(v*100),fonte:fonte,nomes:nomes,mes:mes,semanal:v,ct:fonte==='contrato'?ct:null};
  });
  return porPlaca;
 }
@@ -2436,6 +2436,13 @@ function _asAplicar(base,val){
    if(!d.notes.some(function(q){return q&&q.id===nid}))d.notes.push({id:nid,t:r.nota,seq:1,at:ts,by:DEV,del:false,delReason:'',originCloseId:e.originCloseId||''});
   }else e.v=x.cents;
   e.at=ts;e.by=DEV;n++;
+  /* v92: parcela da semana antecipada / caução cuja data cai nesta semana entra como valor; as que faltam ficam na observação */
+  try{if(x.ct){var fimS=_amSemanaData(base.week,w&&w.closedAt),iniS=fimS?_amAdd(fimS,-7):'';
+   if(fimS){var ag=_anAgenda(x.ct).filter(function(y){return y.q});
+    ag.forEach(function(y,i){if(y.q>iniS&&y.q<=fimS&&!_anJaLancada(base,c.placa,y)){d.entries=toArr(d.entries);
+     d.entries.push({id:'ant_'+String(e.id)+'_'+i,v:y.v,d:y.d,s:'pend',seq:2+i,at:ts,by:DEV,del:false,delReason:'',originCloseId:e.originCloseId||''})}});
+    var nota=_anNota(ag.filter(function(y){return y.q>fimS}));
+    if(nota){d.notes=toArr(d.notes);var nid2='ant_'+String(e.id);if(!d.notes.some(function(q){return q&&q.id===nid2}))d.notes.push({id:nid2,t:nota,seq:1,at:ts,by:DEV,del:false,delReason:'',originCloseId:e.originCloseId||''})}}}}catch(er){}
  });
  return n;
 }
@@ -2577,21 +2584,67 @@ function _ccPegar(pk){
 function _ccIsoHoje(n){var d=new Date();d.setDate(d.getDate()+(n||0));return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function _ccParcelas(txt){var out=[];String(txt||'').split(/\n+/).forEach(function(l){var m=l.match(/R\$\s*([\d.]+(?:,\d{1,2})?)(?:[^—\n-]*[—-]\s*(.*))?$/i);
  if(m){var v=Number(String(m[1]).replace(/\./g,'').replace(',','.'))||0;if(v>0)out.push({v:v,q:String(m[2]||'').trim()})}});return out}
-function _ccItensNoAto(ct){
- var it=[],cents=function(v){return Math.round((Number(v)||0)*100)};
- if(Number(ct.caucao)>0&&!(Number(ct.caucaoTransferidaValor)>0))it.push({v:cents(ct.caucao),d:'caução'});
+/* ---------- v92: parcela com DATA só entra como valor na semana em que a data cai (Hudson 13/12/2026) ----------
+   A semana vai de quinta a quarta (o rótulo da semana é a quarta).
+   • "No ato" (caução, semana à vista, mês adiantado) → entra na hora, como sempre;
+   • semana antecipada / caução em partes com data até a quarta da semana aberta → entra como valor (❌ a receber);
+   • data depois disso → NÃO entra como valor: fica uma observação lembrando. Quando a semana é fechada e a nova
+     abre, a parcela cuja data cai na semana nova entra sozinha como valor (e a observação segue com o que falta). */
+var _AN_DS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function _anIsoOk(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return false;var d=_amDate(iso);return _amIso(d)===iso}
+function _anDsem(iso){return _AN_DS[_amDate(iso).getDay()]}
+/* data da parcela a partir do texto do contrato ("até domingo, 13/12/2026", "Domingo 20/09", "Sábado 31/10") */
+function _anData(q,ini){
+ var m=String(q||'').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);if(!m)return '';
+ var dd=('0'+m[1]).slice(-2),mm=('0'+m[2]).slice(-2),aa=m[3]?(m[3].length===2?'20'+m[3]:m[3]):'';
+ if(!aa){var b=_anIsoOk(ini)?ini:_amIso(new Date()),ay=+b.slice(0,4);aa=String(ay);
+  if(aa+'-'+mm+'-'+dd<_amAdd(b,-31))aa=String(ay+1); /* dez → jan: ano seguinte */
+  var wq=_ccSemAcento(q).match(/domingo|segunda|terca|quarta|quinta|sexta|sabado/);
+  if(wq)[+aa,+aa-1,+aa+1].some(function(y){var iso=y+'-'+mm+'-'+dd;if(_anIsoOk(iso)&&_ccSemAcento(_anDsem(iso)).indexOf(wq[0])===0){aa=String(y);return true}})}
+ var iso=aa+'-'+mm+'-'+dd;return _anIsoOk(iso)?iso:'';
+}
+/* tudo o que o contrato cobra além do semanal: {v (centavos), d (texto), q (data ISO ou '' = na hora), k ('cau'|'sem'|'mes')} */
+function _anAgenda(ct){
+ var it=[],cents=function(v){return Math.round((Number(v)||0)*100)},ini=String(ct.inicio||'');
+ if(Number(ct.caucao)>0&&!(Number(ct.caucaoTransferidaValor)>0)){
+  var f=ct.caucaoForma,ps0=f&&toArr(f.parcelas).filter(function(p){return p&&Number(p.valor)>0});
+  if(ps0&&ps0.length){
+   if(Number(f.ato)>0)it.push({v:cents(f.ato),d:'caução',q:'',k:'cau'});
+   ps0.forEach(function(p){var q=_anIsoOk(p.data)?p.data:'';it.push({v:cents(p.valor),d:'caução'+(q?' '+_anDsem(q)+' '+_amBR(q):' (parcela)'),q:q,k:'cau'})});
+  }else it.push({v:cents(ct.caucao),d:'caução',q:'',k:'cau'});
+ }
  var cl=String(ct.cl34||'').trim();
  if(cl&&!(Number(ct.semanaAntecipadaTransferidaValor)>0)&&!/aproveitado/i.test(cl)){
   var ps=/da seguinte forma/i.test(cl)?_ccParcelas(cl.split(/da seguinte forma/i)[1]):[];
-  if(ps.length){var nDom=ps.filter(function(p){return /domingo/i.test(p.q)}).length;
-   ps.forEach(function(p){var q=p.q.toLowerCase(),t='semanal antecipado';
-    if(/domingo/.test(q))t+=' domingo'+(nDom>1?' '+(q.match(/\d{1,2}\/\d{1,2}/)||[''])[0]:'');
-    else if(q&&!/\bato\b/.test(q))t+=' '+q;
-    it.push({v:cents(p.v),d:t.trim()})});
-  }else if(Number(ct.semanal)>0)it.push({v:cents(ct.semanal),d:'semanal antecipado'});
+  if(ps.length){
+   ps.forEach(function(p){var q=p.q.toLowerCase(),t='semanal antecipado',dt='';
+    if(/\bato\b|assinatura|retirada/.test(q)){}
+    else{dt=_anData(p.q,ini);if(dt)t+=' '+_anDsem(dt)+' '+_amBR(dt);else if(q)t+=' '+q}
+    it.push({v:cents(p.v),d:t.trim(),q:dt,k:'sem'})});
+  }else if(Number(ct.semanal)>0)it.push({v:cents(ct.semanal),d:'semanal antecipado',q:'',k:'sem'});
  }
- var m=ct.mesAdiantado;if(m&&Number(m.valor)>0)it.push({v:cents(m.valor),d:'mês adiantado ('+(Number(m.dias)||0)+' diárias)'});
+ var m=ct.mesAdiantado;if(m&&Number(m.valor)>0)it.push({v:cents(m.valor),d:'mês adiantado ('+(Number(m.dias)||0)+' diárias)',q:'',k:'mes'});
  return it;
+}
+/* quarta-feira que fecha a semana em que a data cai */
+function _anQuarta(iso){var x=iso;while(_amDate(x).getDay()!==3)x=_amAdd(x,1);return x}
+/* observação das parcelas que ainda vão cair (data depois da semana aberta) */
+function _anNota(fut){
+ if(!fut.length)return '';
+ var g={sem:[],cau:[]};fut.forEach(function(x){(g[x.k]||g.sem).push(_amR(x.v/100)+' '+_anDsem(x.q)+' '+_amBR(x.q)+' (semana '+_amBR(_anQuarta(x.q))+')')});
+ var p=[];if(g.sem.length)p.push('Semana antecipada a receber: '+g.sem.join('; '));if(g.cau.length)p.push('Caução a receber: '+g.cau.join('; '));
+ return '⏳ '+p.join(' · ');
+}
+/* a parcela daquela data já foi lançada para esta placa (nesta semana ou em semana fechada)? */
+function _anJaLancada(st,pk,x){
+ var dm=_amBR(x.q),re=x.k==='cau'?/cau[cç][aã]o/i:/antecip|adiant/i;
+ var bate=function(e){var t=String(e&&e.d||'');return e&&!e.del&&re.test(t)&&t.indexOf(dm)>-1};
+ return _ativosDoEstado(st).some(function(d){return _asPlaca(d.plate)===pk&&entriesAtivas(d).some(bate)})||
+  _histAtivoEstado(st).some(function(w){return toArr(w.drivers).some(function(d){return d&&!d.del&&_asPlaca(d.plate)===pk&&toArr(d.entries).some(bate)})});
+}
+/* itens que entram AGORA na semana aberta (o resto vira observação) */
+function _ccItensNoAto(ct,fimSemana){
+ return _anAgenda(ct).filter(function(x){return !x.q||!fimSemana||x.q<=fimSemana});
 }
 function _ccPagoNoAto(d,pk){
  var g=AUTOSEM.cache;if(!g||!g.carros)return '';
@@ -2609,14 +2662,17 @@ function _ccPagoNoAto(d,pk){
   _histAtivoEstado(state).some(function(w){var p=String(w.closedAt||'').split('/'),iso=p.length===3?p[2]+'-'+p[1]+'-'+p[0]:'';if(!iso||iso<ini)return false;
    return toArr(w.drivers).some(function(x){return x&&!x.del&&_asPlaca(x.plate)===pk&&toArr(x.entries).some(function(e){return e&&!e.del&&/^(cau[cç][aã]o|semanal antecipado|m[eê]s adiantado)/i.test(String(e.d||'').trim())})})});
  if(ja)return msg;
- var it=_ccItensNoAto(ct);if(!it.length)return msg;
+ var fimSem='';try{fimSem=_amSemanaData(state.week)}catch(er){fimSem=''}
+ var it=_ccItensNoAto(ct,fimSem),fut=fimSem?_anAgenda(ct).filter(function(x){return x.q&&x.q>fimSem}):[];
+ if(!it.length&&!fut.length)return msg;
  var n=_ag();d.entries=toArr(d.entries);
  it.forEach(function(x,i){var e=i===0&&es[0]?es[0]:null;
   if(e){e.v=x.v;e.d=x.d;e.s='pend';_mark(e)}
   else d.entries.push({id:uid(),v:x.v,d:x.d,s:'pend',seq:1,at:n,by:DEV,del:false,delReason:''});
  });
+ var nota=_anNota(fut);if(nota){d.notes=toArr(d.notes);d.notes.push({id:'ant_'+uid(),t:nota,seq:1,at:n,by:DEV,del:false,delReason:''})}
  _mark(d);
- return msg+' · '+it.map(function(x){return x.d}).join(', ')+' lançados (❌ a receber)';
+ return msg+(it.length?' · '+it.map(function(x){return x.d}).join(', ')+' lançados (❌ a receber)':'')+(fut.length?' · '+fut.length+' parcela'+(fut.length>1?'s':'')+' de outra semana na observação':'');
 }
 var _ccManualDid='';
 function _ccManual(){
