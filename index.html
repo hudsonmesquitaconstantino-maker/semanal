@@ -687,7 +687,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=93; var APP_DATE='19/12/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=94; var APP_DATE='19/12/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -1036,7 +1036,7 @@ function persist(userAction){
 function save(){
  var sig='';try{sig=_businessSig(state)}catch(e){}
  if(sig&&sig===_lastUserBusinessSig){_setSaved(SYNC.localDirty?'Aguardando nuvem…':'Salvo ✓');return}
- _lastUserBusinessSig=sig;_setSaved('Salvando…');touch();persist(true);_setDirty(true);
+ _lastUserBusinessSig=sig;_setSaved('Salvando…');touch();persist(true);_sigPronta=sig;try{_setDirty(true)}finally{_sigPronta=null}
  clearTimeout(saveTimer);
  /* v41: alteração financeira entra na fila imediatamente. O debounce serve só
     para agrupar toques muito próximos; o estado continua DIRTY até ACK real. */
@@ -1047,7 +1047,7 @@ function save(){
    completo (JSON do estado inteiro + transação na nuvem) a CADA letra — no iPhone travava o
    teclado. Ao sair do campo, fechar ou mandar o app para o fundo, o pendente é salvo na hora. */
 var _digT=null;
-function saveDigitando(){clearTimeout(_digT);_digT=setTimeout(function(){_digT=null;save()},600)}
+function saveDigitando(){clearTimeout(_digT);_digT=setTimeout(function(){_digT=null;save()},1200)} /* 19/12: 1,2 s — pausa curta de quem digita não dispara o salvamento pesado; sair do campo ou do app salva na hora */
 function saveAgora(){if(_digT){clearTimeout(_digT);_digT=null;try{save()}catch(e){}}}
 try{document.addEventListener('focusout',function(){saveAgora()},true);
  window.addEventListener('pagehide',saveAgora,true);
@@ -1070,9 +1070,11 @@ function askAnswer(yes){
 }
 
 /* ---------- Formatação ---------- */
+/* 19/12: formatador de R$ criado uma vez só (antes era recriado a cada valor — lento ao refazer textos). Mesmo resultado. */
+var _fmtNF=null;try{_fmtNF=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}catch(e){}
 function fmt(cents){
  var neg=cents<0, a=Math.abs(cents)/100;
- var s=a.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ var s=_fmtNF?_fmtNF.format(a):a.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
  return (neg?'-':'')+'R$'+s;
 }
 function parseVal(str){
@@ -1488,11 +1490,12 @@ try{
  SYNC.pendingResolution='';
  localStorage.removeItem(PENDING_RESOLVE_KEY);
 }catch(e){}
+var _sigPronta=null; /* 19/12: assinatura que o salvar acabou de calcular (touch só muda rev/dev, que ela ignora) */
 function _setDirty(v){
  SYNC.localDirty=!!v;
  try{
   localStorage.setItem(DIRTY_KEY,v?'1':'0');
-  if(v)localStorage.setItem(DIRTY_SIG_KEY,_businessSig(state));else localStorage.removeItem(DIRTY_SIG_KEY);
+  if(v)localStorage.setItem(DIRTY_SIG_KEY,_sigPronta||_businessSig(state));else localStorage.removeItem(DIRTY_SIG_KEY);
  }catch(e){}
  if(v)_setSaved('Aguardando nuvem…');
  else if(SYNC.remoteLast&&_businessIgual(state,SYNC.remoteLast))_setSaved('Confirmado ✓');
@@ -1805,10 +1808,46 @@ function _tentarResolucaoPendente(){
 
 /* Compara o CONTEÚDO sincronizado sem deixar rev/dev ou ordem de arrays criarem
    falsos conflitos. Isso impede o ciclo recebe → regrava → recebe. */
+/* 19/12 (Hudson: "trava quando a gente digita") — comparação rápida da base.
+   _ordJ: ordena pelo mesmo critério de antes (o texto JSON de cada item), mas gera esse texto UMA vez por item
+   em vez de a cada comparação — o resultado é idêntico, só que muito mais rápido.
+   _memoSig: a mesma base comparada várias vezes seguidas (salvar, marcar pendente, conferir nuvem) não é
+   recalculada; a assinatura depende só do conteúdo salvo (JSON). Nada aqui grava ou muda dados. */
+/* _eqC: compara duas bases pelo MESMO critério da assinatura (mesmas chaves ignoradas, vazios iguais a ausentes,
+   ordem das listas não importa), sem montar o texto inteiro. Só responde "igual" com certeza; se achar qualquer
+   coisa fora do comum (valor indefinido, número inválido…) devolve null e o app usa a comparação completa de antes. */
+function _eqC(a,b,C){var BAIL={},HOP=Object.prototype.hasOwnProperty;
+ function plain(v){var p=Object.getPrototypeOf(v);return p===Object.prototype||p===null}
+ function chaves(o,root){var ks=Object.keys(o),out=[];for(var i=0;i<ks.length;i++){var k=ks[i];if(HOP.call(C.all,k)||(root&&HOP.call(C.root,k)))continue;var v=o[k];if(v===undefined)throw BAIL;if(C.empty&&vazio(v))continue;out.push(k)}return out}
+ function vazio(v){if(v===null||typeof v!=='object')return false;if(Array.isArray(v))return v.length===0;if(!plain(v))throw BAIL;return chaves(v,false).length===0}
+ function porId(l){var m={},n=0;for(var i=0;i<l.length;i++){var o=l[i];if(o===null||typeof o!=='object'||Array.isArray(o)||!plain(o)||!HOP.call(o,'id'))return null;var v=o.id,t=typeof v;
+  if(!((t==='string')||(t==='number'&&isFinite(v))))return null;if(HOP.call(C.all,'id'))return null;var k=t+':'+v;if(HOP.call(m,k))return null;m[k]=o;n++}return m}
+ function eq(x,y,root){
+  if(x===undefined||y===undefined)throw BAIL;
+  var tx=typeof x,ty=typeof y;
+  if((tx==='number'&&!isFinite(x))||(ty==='number'&&!isFinite(y)))throw BAIL;
+  if(tx==='function'||ty==='function'||tx==='symbol'||ty==='symbol'||tx==='bigint'||ty==='bigint')throw BAIL;
+  if(x===y)return true;
+  if(x===null||y===null||tx!=='object'||ty!=='object')return false;
+  var ax=Array.isArray(x),ay=Array.isArray(y);if(ax!==ay)return false;
+  if(ax){if(x.length!==y.length)return false;var i;for(i=0;i<x.length;i++)if(!eq(x[i],y[i],false))break;if(i===x.length)return true;
+   /* listas de itens com código único (id): casa cada item pelo código — mesmo resultado, sem montar o texto de todos */
+   var mx=porId(x),my=mx&&porId(y);if(mx&&my){for(var id in mx){if(!HOP.call(my,id))return false;if(!eq(mx[id],my[id],false))return false}return true}
+   var sx=new Array(x.length),sy=new Array(y.length);for(i=0;i<x.length;i++){sx[i]=C.sub(x[i]);sy[i]=C.sub(y[i])}sx.sort();sy.sort();
+   for(i=0;i<sx.length;i++)if(sx[i]!==sy[i])return false;return true}
+  if(!plain(x)||!plain(y))throw BAIL;
+  var kx=chaves(x,root),ky=chaves(y,root);if(kx.length!==ky.length)return false;
+  var sy2={};for(var j=0;j<ky.length;j++)sy2[ky[j]]=1;
+  for(j=0;j<kx.length;j++){if(!HOP.call(sy2,kx[j]))return false;if(!eq(x[kx[j]],y[kx[j]],false))return false}
+  return true}
+ try{return eq(a,b,true)}catch(e){if(e===BAIL)return null;return null}}
+function _ordJ(a){if(!a||a.length<2)return a;var k=new Array(a.length),i;for(i=0;i<a.length;i++)k[i]={s:JSON.stringify(a[i]),x:a[i]};k.sort(function(p,q){return p.s<q.s?-1:(p.s>q.s?1:0)});for(i=0;i<a.length;i++)a[i]=k[i].x;return a}
+function _memoSig(fn,x,f){var raw;try{raw=JSON.stringify(x)}catch(e){return f(x)}if(raw===undefined)return f(x);var c=fn._c||(fn._c=[]);for(var i=0;i<c.length;i++)if(c[i].r===raw){if(i){var h=c.splice(i,1)[0];c.unshift(h)}return c[0].s}
+ var s=f(x);c.unshift({r:raw,s:s});if(c.length>4)c.pop();return s}
 function _canonSync(x,root){
  if(Array.isArray(x)){
   var a=x.map(function(v){return _canonSync(v,false)});
-  a.sort(function(u,v){var A=JSON.stringify(u),B=JSON.stringify(v);return A<B?-1:(A>B?1:0)});
+  _ordJ(a);
   return a;
  }
  if(x&&typeof x==='object'){
@@ -1816,13 +1855,14 @@ function _canonSync(x,root){
  }
  return x;
 }
-function _syncSig(x){return JSON.stringify(_canonSync(x||{},true))}
-function _syncIgual(a,b){return _syncSig(a)===_syncSig(b)}
+function _syncSig(x){return _memoSig(_syncSig,x,function(x){return JSON.stringify(_canonSync(x||{},true))})}
+var _CFGS={all:{},root:{rev:1,dev:1},empty:false,sub:function(v){return JSON.stringify(_canonSync(v,false))}};
+function _syncIgual(a,b){var r=_eqC(a,b,_CFGS);return r===null?_syncSig(a)===_syncSig(b):r}
 /* Conteúdo funcional sem carimbos internos. Serve para decidir se há mudança REAL
    que justifique nova gravação/renderização; at/by/rev/dev/weekAt/resetAt não podem
    criar ping-pong entre versões diferentes do app. Tombstones (del) continuam entrando. */
 function _canonBusiness(x){
- if(Array.isArray(x)){var a=x.map(_canonBusiness);a.sort(function(u,v){var A=JSON.stringify(u),B=JSON.stringify(v);return A<B?-1:(A>B?1:0)});return a}
+ if(Array.isArray(x)){var a=x.map(_canonBusiness);_ordJ(a);return a}
  if(x&&typeof x==='object'){
   var o={};Object.keys(x).sort().forEach(function(k){
    if(k==='rev'||k==='dev'||k==='at'||k==='by'||k==='weekAt'||k==='resetAt'||k==='syncEpochV37'||k==='syncEpochV41'||k==='syncEpochV42'||k==='syncProbe'||k==='fm')return;
@@ -1838,8 +1878,9 @@ function _canonBusiness(x){
  }
  return x;
 }
-function _businessSig(x){return JSON.stringify(_canonBusiness(x||{}))}
-function _businessIgual(a,b){return _businessSig(a)===_businessSig(b)}
+function _businessSig(x){return _memoSig(_businessSig,x,function(x){return JSON.stringify(_canonBusiness(x||{}))})}
+var _CFGB={all:{rev:1,dev:1,at:1,by:1,weekAt:1,resetAt:1,syncEpochV37:1,syncEpochV41:1,syncEpochV42:1,syncProbe:1,fm:1},root:{},empty:true,sub:function(v){return JSON.stringify(_canonBusiness(v))}};
+function _businessIgual(a,b){var r=_eqC(a,b,_CFGB);return r===null?_businessSig(a)===_businessSig(b):r}
 function _toastSync(){var n=Date.now();if(n-SYNC.lastToastAt<3000)return;SYNC.lastToastAt=n;toast('🔄 Sincronização atualizada')}
 
 function touch(){state.rev=Date.now();state.dev=DEV;}
