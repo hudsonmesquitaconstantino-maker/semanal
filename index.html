@@ -681,7 +681,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=96; var APP_DATE='22/12/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=97; var APP_DATE='22/12/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -3402,5 +3402,189 @@ document.addEventListener('focusin',upd,true);document.addEventListener('focusou
  setInterval(function(){if(marcado()||texto(document.activeElement))confere()},700);
 })();
 </script>
+<!-- ===================== SEMANAL — visual novo (vidro, igual Gestão/Financeiro/Resultado) — Hudson 22/12/2026 =====================
+     O pai do Hudson edita DIRETO NA LISTA e isso continua igual: mesmos cartões, mesmos campos, mesmos botões, mesma ordem.
+     O que muda é o desenho:
+     • topo com resumo grande (anel do quanto já entrou, quanto falta e de quantos motoristas) e abas Todos / Falta / Pagos;
+     • quem já pagou tudo vira uma linha compacta (placa, nome, valor, ✓) — tocar abre o cartão ali mesmo, com tudo para editar;
+     • quem ainda deve fica aberto, com a barra do quanto já pagou e "falta R$…" em destaque;
+     • quem acabou de ser marcado como pago continua aberto (não some da frente de quem está mexendo);
+     • o Histórico ganha o gráfico das últimas 12 semanas.
+     Nada do que é gravado, da sincronização ou das contas muda. -->
+<style id="sxCss">
+html.sx{--bg:#07080A;--card:#131417;--card2:#1C1D21;--bord:rgba(255,255,255,.09);--tx:#F2F3F4;--tx2:#9A9DA3;--tx3:#6E7177;
+ --ok:#8ED1AA;--bad:#FF6B63;--warn:#E3BF78;--hi:inset 0 1px 0 rgba(255,255,255,.07);--disp:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;--mv:cubic-bezier(.32,.72,0,1)}
+:root.sx:is(#sxA,html),:root.sx:is(#sxA,html) body:is(#sxB,body),:root.sx:is(#sxA,html) body:is(#sxB,body).locked{background:var(--bg)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body){font-family:var(--disp)!important}
+/* ---- topo: nome do app, salvo/sincronização e versão; o resumo da semana desce para a tela ---- */
+:root.sx:is(#sxA,html) body:is(#sxB,body) header{background:rgba(7,8,10,.92)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4)!important;backdrop-filter:blur(18px) saturate(1.4)!important;border-bottom:1px solid var(--bord)!important;box-shadow:none!important;padding-bottom:6px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .suiteEyebrow{display:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .suiteTitle{font:700 22px/1.15 var(--disp)!important;letter-spacing:-.4px!important;color:var(--tx)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .saved{color:var(--tx3)!important;font-weight:600!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .syncpill{background:var(--card)!important;border:1px solid var(--bord)!important;color:var(--tx2)!important;border-radius:18px!important;font-weight:600!important;box-shadow:var(--hi)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .periodLine{background:none!important;border:0!important;padding:0 2px!important;margin:2px 0 0!important;min-height:0!important;box-shadow:none!important;display:block!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .periodLine label,:root.sx:is(#sxA,html) body:is(#sxB,body) .periodLine #weekLabel{display:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #verTag{color:var(--tx3)!important;font-size:11px!important;font-weight:500!important;text-align:left!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) header .totais,:root.sx:is(#sxA,html) body:is(#sxB,body) .filterbar{display:none!important}
+/* ---- resumo da semana ---- */
+.sxH{padding:8px 4px 12px}
+.sxH .e{font-size:14px;color:var(--tx2);font-weight:500}
+.sxH .t{font:700 32px/1.08 var(--disp);letter-spacing:-.9px;color:var(--tx);margin-top:2px}
+.sxHero{background:var(--card);border:1px solid var(--bord);border-radius:28px;box-shadow:var(--hi);padding:16px 18px;margin-bottom:12px;display:flex;align-items:center;gap:16px}
+.sxHero .g{flex:1;min-width:0}
+.sxL{font-size:14px;color:var(--tx2);font-weight:500}
+.sxBig{font:300 36px/1.05 var(--disp);letter-spacing:-1.2px;color:var(--tx);margin:3px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sxBig small{font-size:.55em;color:var(--tx2);margin-right:3px}.sxBig i{font-style:normal;color:#6F7279}
+.sxSub{font-size:13.5px;color:var(--tx2);line-height:1.45}.sxSub b{color:var(--tx);font-weight:600}
+.sxFalta{margin-top:8px;font-size:13.5px;color:var(--tx2)}.sxFalta b{color:var(--bad);font-weight:650;font-variant-numeric:tabular-nums}
+.sxAn{position:relative;flex:0 0 auto}.sxAn svg{display:block;transform:rotate(-90deg)}
+.sxAn circle{fill:none;stroke-linecap:round}.sxAn .f{stroke:rgba(255,255,255,.08)}
+.sxAn .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.sxAn .c b{font:600 19px/1 var(--disp);color:var(--tx)}.sxAn .c small{font-size:10.5px;color:var(--tx2);margin-top:3px}
+.sxSeg{display:flex;background:var(--card);border:1px solid var(--bord);border-radius:16px;padding:4px;gap:2px;box-shadow:var(--hi);margin-bottom:14px}
+.sxSeg button{flex:1;height:36px;border:0;border-radius:12px;background:none;color:var(--tx2);font:600 14px/1 var(--disp);cursor:pointer}
+.sxSeg button.on{background:var(--tx);color:#0A0B0D}
+.sxSeg button b{font-weight:700;margin-left:5px;opacity:.6}
+.sxVazio{background:var(--card);border:1px solid var(--bord);border-radius:22px;padding:22px;text-align:center;color:var(--tx2);font-size:15px}
+/* ---- cartão do motorista (o mesmo, editando na lista) ---- */
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card{background:var(--card)!important;border:1px solid var(--bord)!important;border-radius:24px!important;box-shadow:var(--hi)!important;position:relative;overflow:hidden;padding:12px 12px 10px!important;margin:0 0 10px!important;transition:border-color .3s}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxEsc{display:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card-head{gap:11px!important;padding:0 2px 10px!important;margin:0!important;border:0!important;position:relative;align-items:center!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .plate{width:80px!important;border:1.5px solid #1b1d22!important;border-radius:7px!important;background:#F2F2F2!important;overflow:hidden!important;box-shadow:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .plate .bar{height:6px!important;background:#174A8C!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .plate input{font-weight:800!important;font-size:13px!important;color:#111!important;background:transparent!important;padding:4px 0 5px!important;height:auto!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who .nm{font:700 17px/1.2 var(--disp)!important;letter-spacing:-.2px!important;color:var(--tx)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who .carrow{display:flex!important;gap:6px!important;overflow:hidden!important;white-space:nowrap}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who .carrow input{color:var(--tx2)!important;font-weight:500!important;font-size:13px!important;padding:0!important;min-width:0!important;max-width:70%!important;text-overflow:ellipsis}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who .carrow input.cor{max-width:40%!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .subtot{font-family:var(--disp)!important;font-variant-numeric:tabular-nums;text-align:right!important}
+.sxTt{display:block;font:650 16px/1.2 var(--disp);color:var(--tx);letter-spacing:-.3px;white-space:nowrap}
+.sxTt.ok{color:var(--ok)}
+.sxTt.ok::after{content:"";display:inline-block;width:16px;height:16px;margin-left:6px;vertical-align:-2px;border-radius:50%;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2307080A' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center/11px no-repeat}
+.sxFq{display:block;margin-top:3px;font:650 13px/1.2 var(--disp);color:var(--bad);white-space:nowrap}
+.sxFq.zero{color:var(--tx3);font-weight:500}
+/* barra do quanto esse motorista já pagou na semana */
+.sxPg{position:absolute;left:2px;right:2px;bottom:0;height:4px;border-radius:4px;background:rgba(255,107,99,.28);overflow:hidden}
+.sxPg b{display:block;height:100%;border-radius:4px;background:var(--ok);transition:width .5s var(--mv)}
+/* quem já pagou tudo: linha compacta; tocar abre ali mesmo */
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxMini{padding:10px 12px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxMini .card-head{padding:0 2px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxMini .entries,:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxMini .card-actions,:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxMini .sgxTag,:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxMini .sxPg{display:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxMini .who .nm{font-size:16px!important}
+.sxTap{position:absolute;inset:0;z-index:3;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sxTap:active{background:rgba(255,255,255,.04)}
+.sxFecha{position:absolute;top:50%;margin-top:-18px;right:-8px;width:26px;height:26px;border-radius:50%;border:0;background:var(--card2);color:var(--tx2);display:grid;place-items:center;z-index:4;padding:0}
+.sxFecha svg{width:14px;height:14px}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxAberto .card-head{padding-right:28px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.sxDeve{border-color:rgba(255,107,99,.26)!important}
+/* lançamentos: mesmos campos e botões */
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entries{padding:2px 0 0!important;margin-top:2px!important;border-top:1px solid var(--bord)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entry{gap:8px!important;padding:5px 2px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.045)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entry:last-of-type{border-bottom:0!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entry .val{width:108px!important;font:600 15px/1.2 var(--disp)!important;font-variant-numeric:tabular-nums;color:var(--tx)!important;letter-spacing:-.35px!important;background:none!important;border:0!important;padding-left:2px!important;padding-right:4px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entry .val.neg{color:var(--bad)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entry .desc{color:var(--tx)!important;font-size:15px!important;background:none!important;border:0!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entry .desc::placeholder{color:var(--tx3)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .entry input:focus,:root.sx:is(#sxA,html) body:is(#sxB,body) #list .note input:focus,:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who input:focus{outline:none!important;background:var(--card2)!important;box-shadow:0 0 0 1.5px rgba(242,243,244,.4)!important;border-radius:10px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .st{display:grid!important;place-items:center!important;padding:0!important;font-size:0!important;border-radius:50%!important;width:40px!important;height:40px!important;box-shadow:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .st svg{width:19px;height:19px;display:block}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .st.paid{background:rgba(142,209,170,.16)!important;border:1.5px solid rgba(142,209,170,.5)!important;color:var(--ok)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .st.pend{background:rgba(255,107,99,.12)!important;border:1.5px solid rgba(255,107,99,.6)!important;color:var(--bad)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .st.part{background:rgba(227,191,120,.12)!important;border:1.5px solid rgba(227,191,120,.55)!important;color:var(--warn)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .del{color:var(--tx3)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .note input{background:none!important;border:1px dashed rgba(255,255,255,.18)!important;border-radius:12px!important;color:var(--tx)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .note.amNote .amTx{color:var(--warn)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card-actions{border-top:1px solid var(--bord)!important;padding-top:9px!important;margin-top:4px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card-actions .mini{background:var(--card2)!important;border:1px solid var(--bord)!important;color:var(--tx)!important;border-radius:16px!important;font-weight:600!important;box-shadow:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card-actions .mini.danger{background:none!important;border-color:transparent!important;color:var(--bad)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .sgxTag{background:rgba(255,107,99,.1)!important;border:1px solid rgba(255,107,99,.25)!important;color:var(--bad)!important;border-radius:12px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .empty{background:var(--card)!important;border:1px solid var(--bord)!important;border-radius:22px!important;color:var(--tx2)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .addDriver{background:var(--card)!important;border:1px solid var(--bord)!important;color:var(--tx)!important;border-radius:26px!important;font:600 15.5px/1 var(--disp)!important;box-shadow:var(--hi)!important}
+/* barra de baixo: o mesmo WhatsApp / cadeado / Menu */
+:root.sx:is(#sxA,html) body:is(#sxB,body) .bottombar .lockpill,:root.sx:is(#sxA,html) body:is(#sxB,body) .bottombar .btn.ghost{background:rgba(28,29,33,.86)!important;border:1px solid var(--bord)!important;color:var(--tx)!important;-webkit-backdrop-filter:blur(18px)!important;backdrop-filter:blur(18px)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .bottombar .lockpill.open{background:rgba(142,209,170,.2)!important;border-color:rgba(142,209,170,.45)!important}
+/* ---- janelas ---- */
+:root.sx:is(#sxA,html) body:is(#sxB,body) .overlay{background:rgba(0,0,0,.55)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet{background:#0E0F11!important;border:1px solid var(--bord)!important;border-bottom:0!important;box-shadow:var(--hi)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet h3{font:700 22px/1.2 var(--disp)!important;letter-spacing:-.4px!important;color:var(--tx)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet>button.close{background:var(--card2)!important;border:1px solid var(--bord)!important;color:var(--tx)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .menu>button{background:var(--card)!important;border:1px solid var(--bord)!important;border-radius:18px!important;color:var(--tx)!important;font-weight:600!important;box-shadow:var(--hi)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .btn.primary{background:var(--tx)!important;color:#0A0B0D!important;border:0!important;box-shadow:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .btn.ghost{background:var(--card2)!important;color:var(--tx)!important;border:1px solid var(--bord)!important;box-shadow:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .histItem{background:var(--card)!important;border:1px solid var(--bord)!important;border-radius:20px!important;box-shadow:var(--hi)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .histItem .tt{font:700 16px/1.25 var(--disp)!important;color:var(--tx)!important;letter-spacing:-.2px!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .histItem .sub{color:var(--tx2)!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .histItem .mini{background:var(--card2)!important;border:1px solid var(--bord)!important;color:var(--tx)!important;border-radius:15px!important;font-weight:600!important;box-shadow:none!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sheet .histItem .mini.danger{background:none!important;border-color:transparent!important;color:var(--bad)!important}
+.sxHist{background:var(--card);border:1px solid var(--bord);border-radius:20px;padding:12px 14px 8px;margin:4px 0 12px;box-shadow:var(--hi)}
+.sxHist .t{display:flex;justify-content:space-between;font-size:13.5px;color:var(--tx2)}.sxHist .t b{color:var(--tx);font-weight:600}
+.sxHist svg{display:block;width:100%;height:auto;margin-top:6px;overflow:visible}
+.sxHist text{font-family:var(--disp);font-size:10px;fill:var(--tx2)}
+</style>
+<script id="sxJs">
+(function(){
+var de=document.documentElement;de.classList.add('sx');
+var SX={seg:'all',open:{},ult:''};
+var OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2L18.5 7.8"/></svg>';
+var X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>';
+var PARTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8A8.2 8.2 0 0 1 12 20.2Z" fill="currentColor" stroke="none"/></svg>';
+var SOBE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+function somas(d){var p=0,q=0;entriesAtivas(d).forEach(function(e){if(e.s==='paid')p+=e.v;else q+=e.v});return {p:p,q:q}}
+/* pago = não falta nada e já entrou algo; quem ainda não tem valor nenhum fica junto de quem falta */
+function pago(s){return s.q<=0&&s.p>0}
+function big(v){var s=fmt(v).replace('R$','').replace(/^-/,'');var p=s.split(',');return '<div class="sxBig">'+(v<0?'−':'')+'<small>R$</small>'+p[0]+'<i>,'+(p[1]||'00')+'</i></div>'}
+function anel(sz,f,cor,centro){var sw=10,r=sz/2-sw/2,L=2*Math.PI*r;f=Math.max(0,Math.min(1,f||0));
+ return '<div class="sxAn" style="width:'+sz+'px;height:'+sz+'px"><svg width="'+sz+'" height="'+sz+'"><circle class="f" cx="'+sz/2+'" cy="'+sz/2+'" r="'+r+'" stroke-width="'+sw+'"/>'+(f>0?'<circle cx="'+sz/2+'" cy="'+sz/2+'" r="'+r+'" stroke-width="'+sw+'" stroke="'+cor+'" stroke-dasharray="'+L.toFixed(2)+'" stroke-dashoffset="'+(L*(1-f)).toFixed(2)+'"/>':'')+'</svg><div class="c">'+centro+'</div></div>'}
+/* período da semana (quinta a quarta) a partir do rótulo "16/12" — só quando a data é uma quarta */
+function periodo(){try{var m=String(state.week||'').match(/^(\d{1,2})\/(\d{1,2})/);if(!m)return '';var hj=new Date(),y=hj.getFullYear(),q=new Date(y,+m[2]-1,+m[1]);if(q-hj>200*864e5)q=new Date(y-1,+m[2]-1,+m[1]);if(q.getDay()!==3)return '';var i=new Date(q);i.setDate(q.getDate()-6);var f=function(d){return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)};return 'quinta '+f(i)+' a quarta '+f(q)}catch(e){return ''}}
+function heroHtml(){var ds=driversAtivos(),t=totals(ds),fr=t.all>0?t.paid/t.all:0,np=ds.filter(function(d){return somas(d).q>0}).length,ns=ds.filter(function(d){var s=somas(d);return s.q<=0&&s.p<=0}).length;
+ return '<div class="sxHero" id="sxHero">'+anel(98,fr,'#8ED1AA','<b>'+Math.floor(fr*100)+'%</b><small>recebido</small>')+'<div class="g"><div class="sxL">Recebido</div>'+big(t.paid)+'<div class="sxSub">de <b>'+fmt(t.all)+'</b> na semana</div>'+
+  (t.pend>0?'<div class="sxFalta">falta <b>'+fmt(t.pend)+'</b> · '+np+' motorista'+(np!==1?'s':'')+'</div>':'<div class="sxFalta" style="color:var(--ok)">tudo recebido</div>')+(ns?'<div class="sxSub" style="margin-top:2px">'+ns+' motorista'+(ns!==1?'s':'')+' sem valor</div>':'')+'</div></div>'}
+function contagem(){var ds=driversAtivos(),a=0,b=0;ds.forEach(function(d){if(pago(somas(d)))b++;else a++});return {all:ds.length,pend:a,paid:b}}
+function segHtml(){var n=contagem();return '<div class="sxSeg" id="sxSegC">'+[['all','Todos'],['pend','Falta'],['paid','Pagos']].map(function(o){return '<button class="'+(SX.seg===o[0]?'on':'')+'" onclick="sxSeg(\''+o[0]+'\')">'+o[1]+'<b>'+n[o[0]]+'</b></button>'}).join('')+'</div>'}
+function topoHtml(){return '<div id="sxTopo"><div class="sxH"><div class="e">'+esc(periodo()||'Semana')+'</div><div class="t">Semana '+esc(state.week||'')+'</div></div>'+heroHtml()+segHtml()+'</div>'}
+window.sxSeg=function(f){SX.seg=f;render()};
+window.sxAbre=function(id,on){if(on)SX.open[id]=1;else delete SX.open[id];var c=document.getElementById('card-'+id);if(c)arruma(c,id)};
+/* um cartão: compacto (já pagou tudo) ou aberto (falta, sem valor, ou aberto por quem está mexendo) */
+/* carro e cor do tamanho do texto (antes cortava "Cronos 202" / "GRAND SIEN") */
+var _cv=null;function larg(inp){try{if(!_cv)_cv=document.createElement('canvas').getContext('2d');var cs=getComputedStyle(inp);_cv.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;inp.style.setProperty('width',Math.ceil(_cv.measureText(inp.value||inp.placeholder||'').width+8)+'px','important');inp.style.setProperty('flex','0 0 auto','important')}catch(e){}}
+function arruma(c,id){var d=findD(id);if(!d)return;[].forEach.call(c.querySelectorAll('.carrow input'),larg);var s=somas(d),pg=pago(s),mini=pg&&!SX.open[id];
+ c.classList.toggle('sxMini',mini);c.classList.toggle('sxAberto',pg&&!mini);c.classList.toggle('sxDeve',s.q>0);
+ var h=c.querySelector('.card-head');if(!h)return;var tap=h.querySelector('.sxTap'),fe=h.querySelector('.sxFecha');
+ if(mini){if(!tap)h.insertAdjacentHTML('beforeend','<button class="sxTap" aria-label="Abrir '+esc(d.name||'motorista')+'" onclick="sxAbre(\''+id+'\',1)"></button>');if(fe)fe.remove()}
+ else{if(tap)tap.remove();if(pg&&!fe)h.insertAdjacentHTML('beforeend','<button class="sxFecha" aria-label="Recolher" onclick="sxAbre(\''+id+'\',0)">'+SOBE+'</button>');if(!pg&&fe)fe.remove()}
+ valores(c,d,s)}
+/* coluna da direita do cartão: total da semana desse motorista e quanto falta; barra do quanto já pagou */
+function valores(c,d,s){var sub=document.getElementById('sub-'+d.id);if(sub){var pg=pago(s);
+  sub.innerHTML='<span class="sxTt'+(pg?' ok':'')+'">'+fmt(s.p+s.q)+'</span>'+(pg?'':(s.q>0?'<span class="sxFq">falta '+fmt(s.q)+'</span>':'<span class="sxFq zero">sem valor</span>'))}
+ var h=c.querySelector('.card-head');if(!h)return;var b=h.querySelector('.sxPg');
+ if(s.q>0&&s.p>0){if(!b){h.insertAdjacentHTML('beforeend','<i class="sxPg"><b></b></i>');b=h.querySelector('.sxPg')}b.firstChild.style.width=(s.p/(s.p+s.q)*100).toFixed(1)+'%'}else if(b)b.remove()}
+function icones(){var L=document.getElementById('list');if(!L)return;
+ [].forEach.call(L.querySelectorAll('.st'),function(b){if(b.classList.contains('part')){b.innerHTML=PARTE;b.setAttribute('aria-label','Pagou uma parte')}else if(b.classList.contains('paid')){b.innerHTML=OK;b.setAttribute('aria-label','Pago — toque para desmarcar')}else{b.innerHTML=X;b.setAttribute('aria-label','Falta pagar — toque quando pagar')}})}
+function enfeita(){var L=document.getElementById('list');if(!L)return;var old=document.getElementById('sxTopo');if(old)old.remove();var ov=document.getElementById('sxVazioC');if(ov)ov.remove();
+ var ds=driversAtivos();if(ds.length)L.insertAdjacentHTML('afterbegin',topoHtml());
+ icones();var vis=0;
+ ds.forEach(function(d){var c=document.getElementById('card-'+d.id);if(!c)return;
+  if(SX.ult===d.id&&pago(somas(d)))SX.open[d.id]=1; /* acabou de marcar o último: continua aberto na frente dele */
+  arruma(c,d.id);var pg=pago(somas(d)),esc2=(SX.seg==='pend'&&pg)||(SX.seg==='paid'&&!pg);c.classList.toggle('sxEsc',esc2);if(!esc2)vis++});
+ SX.ult='';
+ if(ds.length&&!vis){var tp=document.getElementById('sxTopo');if(tp)tp.insertAdjacentHTML('afterend','<div class="sxVazio" id="sxVazioC">'+(SX.seg==='pend'?'Ninguém devendo nesta semana':'Ninguém pagou tudo ainda')+'</div>')}}
+/* o filtro antigo fica sempre em "todos": as abas novas escondem/mostram os cartões sem mudar a lista */
+var _r=window.render;var nr=function(){filter='all';var x=_r.apply(this,arguments);try{enfeita()}catch(e){}return x};nr._sgx=1;nr._cc=1;window.render=render=nr;
+var _tg=window.tgl;window.tgl=tgl=function(did){SX.ult=did;var x=_tg.apply(this,arguments);SX.ult='';return x};
+/* valor digitado: resumo, abas e a coluna do motorista acompanham sem redesenhar (o teclado não fecha e o cartão não fecha) */
+var _ut=window.updateTotals;window.updateTotals=updateTotals=function(){var x=_ut.apply(this,arguments);try{var hh=document.getElementById('sxHero');if(hh)hh.outerHTML=heroHtml();var sg=document.getElementById('sxSegC');if(sg)sg.outerHTML=segHtml();
+ driversAtivos().forEach(function(d){var c=document.getElementById('card-'+d.id);if(c){var s=somas(d);c.classList.toggle('sxDeve',s.q>0);valores(c,d,s)}})}catch(e){}return x};
+/* histórico: gráfico do recebido nas últimas semanas, em cima da lista (a lista continua igual) */
+var _oh=window.openHistory;window.openHistory=openHistory=function(){var x=_oh.apply(this,arguments);try{var el=document.getElementById('histList'),hs=histOrdenado().slice(0,12).reverse();var old=document.getElementById('sxHistC');if(old)old.remove();
+ if(el&&hs.length>1){var W=320,H=110,mx=1;hs.forEach(function(w){mx=Math.max(mx,w.paid||0)});var bw=W/hs.length,s='<svg viewBox="0 0 '+W+' '+(H+16)+'">';
+  hs.forEach(function(w,k){var hh=Math.max(2,(w.paid||0)/mx*H),x0=k*bw+bw*.18,ww=bw*.64;s+='<rect x="'+x0.toFixed(1)+'" y="'+(H-hh).toFixed(1)+'" width="'+ww.toFixed(1)+'" height="'+hh.toFixed(1)+'" rx="3" fill="'+(k===hs.length-1?'#8ED1AA':'rgba(142,209,170,.45)')+'"><title>'+esc(String(w.week||''))+' · '+fmt(w.paid||0)+'</title></rect>';
+   if(k%2===(hs.length-1)%2)s+='<text x="'+(x0+ww/2).toFixed(1)+'" y="'+(H+12)+'" text-anchor="middle">'+esc(String(w.week||'').replace(/^.*?(\d{1,2}\/\d{1,2}).*$/,'$1'))+'</text>'});
+  s+='</svg>';var med=0;hs.forEach(function(w){med+=w.paid||0});med=Math.round(med/hs.length);
+  el.insertAdjacentHTML('beforebegin','<div class="sxHist" id="sxHistC"><div class="t"><span>Recebido por semana</span><span>média <b>'+fmt(med)+'</b></span></div>'+s+'</div>')}}catch(e){}return x};
+try{render()}catch(e){}
+})();
+</script>
+
 </body>
 </html>
