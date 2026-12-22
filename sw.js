@@ -1,6 +1,6 @@
 /* GuimasCar Semanal — Service Worker seguro v81
    Navegação/index.html: NETWORK-FIRST. Cache somente como fallback offline. */
-const CACHE='guimas-semanal-shell-v94';
+const CACHE='guimas-semanal-shell-v95';
 const PREFIX='guimas-semanal-shell-v';
 const INDEX=new URL('./index.html',self.registration.scope).href;
 
