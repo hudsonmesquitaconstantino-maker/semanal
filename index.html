@@ -681,7 +681,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=97; var APP_DATE='22/12/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=98; var APP_DATE='22/12/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -3421,6 +3421,11 @@ html.sx{--bg:#07080A;--card:#131417;--card2:#1C1D21;--bord:rgba(255,255,255,.09)
 :root.sx:is(#sxA,html) body:is(#sxB,body) .suiteEyebrow{display:none!important}
 :root.sx:is(#sxA,html) body:is(#sxB,body) .suiteTitle{font:700 22px/1.15 var(--disp)!important;letter-spacing:-.4px!important;color:var(--tx)!important}
 :root.sx:is(#sxA,html) body:is(#sxB,body) .saved{color:var(--tx3)!important;font-weight:600!important}
+/* v98: o aviso de salvamento desce para a linha da versão, numa caixa de largura fixa — trocar o texto não empurra mais nada no topo */
+.sxEst{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sxEst #savedTag{display:block!important;flex:0 0 130px;width:130px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px!important;font-weight:600!important;margin:0!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .sxEst #verTag{flex:1;min-width:0;text-align:right!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #syncPill{min-width:124px;text-align:center;white-space:nowrap}
 :root.sx:is(#sxA,html) body:is(#sxB,body) .syncpill{background:var(--card)!important;border:1px solid var(--bord)!important;color:var(--tx2)!important;border-radius:18px!important;font-weight:600!important;box-shadow:var(--hi)!important}
 :root.sx:is(#sxA,html) body:is(#sxB,body) .periodLine{background:none!important;border:0!important;padding:0 2px!important;margin:2px 0 0!important;min-height:0!important;box-shadow:none!important;display:block!important}
 :root.sx:is(#sxA,html) body:is(#sxB,body) .periodLine label,:root.sx:is(#sxA,html) body:is(#sxB,body) .periodLine #weekLabel{display:none!important}
@@ -3539,7 +3544,7 @@ function anel(sz,f,cor,centro){var sw=10,r=sz/2-sw/2,L=2*Math.PI*r;f=Math.max(0,
 function periodo(){try{var m=String(state.week||'').match(/^(\d{1,2})\/(\d{1,2})/);if(!m)return '';var hj=new Date(),y=hj.getFullYear(),q=new Date(y,+m[2]-1,+m[1]);if(q-hj>200*864e5)q=new Date(y-1,+m[2]-1,+m[1]);if(q.getDay()!==3)return '';var i=new Date(q);i.setDate(q.getDate()-6);var f=function(d){return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)};return 'quinta '+f(i)+' a quarta '+f(q)}catch(e){return ''}}
 function heroHtml(){var ds=driversAtivos(),t=totals(ds),fr=t.all>0?t.paid/t.all:0,np=ds.filter(function(d){return somas(d).q>0}).length,ns=ds.filter(function(d){var s=somas(d);return s.q<=0&&s.p<=0}).length;
  return '<div class="sxHero" id="sxHero">'+anel(98,fr,'#8ED1AA','<b>'+Math.floor(fr*100)+'%</b><small>recebido</small>')+'<div class="g"><div class="sxL">Recebido</div>'+big(t.paid)+'<div class="sxSub">de <b>'+fmt(t.all)+'</b> na semana</div>'+
-  (t.pend>0?'<div class="sxFalta">falta <b>'+fmt(t.pend)+'</b> · '+np+' motorista'+(np!==1?'s':'')+'</div>':'<div class="sxFalta" style="color:var(--ok)">tudo recebido</div>')+(ns?'<div class="sxSub" style="margin-top:2px">'+ns+' motorista'+(ns!==1?'s':'')+' sem valor</div>':'')+'</div></div>'}
+  (t.pend>0?'<div class="sxFalta">falta <b>'+fmt(t.pend)+'</b> · '+np+' motorista'+(np!==1?'s':'')+'</div>':t.all>0?'<div class="sxFalta" style="color:var(--ok)">tudo recebido</div>':'<div class="sxFalta">nenhum valor lançado ainda</div>')+(ns?'<div class="sxSub" style="margin-top:2px">'+ns+' motorista'+(ns!==1?'s':'')+' sem valor</div>':'')+'</div></div>'}
 function contagem(){var ds=driversAtivos(),a=0,b=0;ds.forEach(function(d){if(pago(somas(d)))b++;else a++});return {all:ds.length,pend:a,paid:b}}
 function segHtml(){var n=contagem();return '<div class="sxSeg" id="sxSegC">'+[['all','Todos'],['pend','Falta'],['paid','Pagos']].map(function(o){return '<button class="'+(SX.seg===o[0]?'on':'')+'" onclick="sxSeg(\''+o[0]+'\')">'+o[1]+'<b>'+n[o[0]]+'</b></button>'}).join('')+'</div>'}
 function topoHtml(){return '<div id="sxTopo"><div class="sxH"><div class="e">'+esc(periodo()||'Semana')+'</div><div class="t">Semana '+esc(state.week||'')+'</div></div>'+heroHtml()+segHtml()+'</div>'}
@@ -3559,7 +3564,9 @@ function valores(c,d,s){var sub=document.getElementById('sub-'+d.id);if(sub){var
   sub.innerHTML='<span class="sxTt'+(pg?' ok':'')+'">'+fmt(s.p+s.q)+'</span>'+(pg?'':(s.q>0?'<span class="sxFq">falta '+fmt(s.q)+'</span>':'<span class="sxFq zero">sem valor</span>'))}
  var h=c.querySelector('.card-head');if(!h)return;var b=h.querySelector('.sxPg');
  if(s.q>0&&s.p>0){if(!b){h.insertAdjacentHTML('beforeend','<i class="sxPg"><b></b></i>');b=h.querySelector('.sxPg')}b.firstChild.style.width=(s.p/(s.p+s.q)*100).toFixed(1)+'%'}else if(b)b.remove()}
-function icones(){var L=document.getElementById('list');if(!L)return;
+/* valor que não cabe no campo diminui a letra (nunca corta) */
+function cabe(v){if(!v||!v.clientWidth)return;v.style.removeProperty('font-size');var f=parseFloat(getComputedStyle(v).fontSize)||15;while(v.scrollWidth>v.clientWidth+1&&f>10.5){f-=.5;v.style.setProperty('font-size',f+'px','important')}}
+function icones(){var L=document.getElementById('list');if(!L)return;[].forEach.call(L.querySelectorAll('.entry .val'),cabe);
  [].forEach.call(L.querySelectorAll('.st'),function(b){if(b.classList.contains('part')){b.innerHTML=PARTE;b.setAttribute('aria-label','Pagou uma parte')}else if(b.classList.contains('paid')){b.innerHTML=OK;b.setAttribute('aria-label','Pago — toque para desmarcar')}else{b.innerHTML=X;b.setAttribute('aria-label','Falta pagar — toque quando pagar')}})}
 function enfeita(){var L=document.getElementById('list');if(!L)return;var old=document.getElementById('sxTopo');if(old)old.remove();var ov=document.getElementById('sxVazioC');if(ov)ov.remove();
  var ds=driversAtivos();if(ds.length)L.insertAdjacentHTML('afterbegin',topoHtml());
@@ -3571,6 +3578,7 @@ function enfeita(){var L=document.getElementById('list');if(!L)return;var old=do
  if(ds.length&&!vis){var tp=document.getElementById('sxTopo');if(tp)tp.insertAdjacentHTML('afterend','<div class="sxVazio" id="sxVazioC">'+(SX.seg==='pend'?'Ninguém devendo nesta semana':'Ninguém pagou tudo ainda')+'</div>')}}
 /* o filtro antigo fica sempre em "todos": as abas novas escondem/mostram os cartões sem mudar a lista */
 var _r=window.render;var nr=function(){filter='all';var x=_r.apply(this,arguments);try{enfeita()}catch(e){}return x};nr._sgx=1;nr._cc=1;window.render=render=nr;
+var _vb=window.valBlur;if(typeof _vb==='function'){window.valBlur=valBlur=function(inp){var x=_vb.apply(this,arguments);try{cabe(inp)}catch(e){}return x}}
 var _tg=window.tgl;window.tgl=tgl=function(did){SX.ult=did;var x=_tg.apply(this,arguments);SX.ult='';return x};
 /* valor digitado: resumo, abas e a coluna do motorista acompanham sem redesenhar (o teclado não fecha e o cartão não fecha) */
 var _ut=window.updateTotals;window.updateTotals=updateTotals=function(){var x=_ut.apply(this,arguments);try{var hh=document.getElementById('sxHero');if(hh)hh.outerHTML=heroHtml();var sg=document.getElementById('sxSegC');if(sg)sg.outerHTML=segHtml();
@@ -3582,6 +3590,35 @@ var _oh=window.openHistory;window.openHistory=openHistory=function(){var x=_oh.a
    if(k%2===(hs.length-1)%2)s+='<text x="'+(x0+ww/2).toFixed(1)+'" y="'+(H+12)+'" text-anchor="middle">'+esc(String(w.week||'').replace(/^.*?(\d{1,2}\/\d{1,2}).*$/,'$1'))+'</text>'});
   s+='</svg>';var med=0;hs.forEach(function(w){med+=w.paid||0});med=Math.round(med/hs.length);
   el.insertAdjacentHTML('beforebegin','<div class="sxHist" id="sxHistC"><div class="t"><span>Recebido por semana</span><span>média <b>'+fmt(med)+'</b></span></div>'+s+'</div>')}}catch(e){}return x};
+/* ===== v98 (Hudson 22/12): digitar sem travar e sem o topo piscar =====
+   Os dados da semana + o histórico têm ~1,7 MB; cada salvamento passa tudo isso. Antes salvava a cada pausa de 1,2 s
+   no meio da digitação (o teclado engasgava) e o aviso do topo trocava de texto várias vezes (piscava).
+   Agora: a letra continua entrando na hora (memória); o salvamento acontece quando a pessoa sai do campo, fica 3 s
+   sem digitar, ou o app vai para o fundo/fecha. Pular de um campo para outro da lista não salva no meio.
+   O aviso do topo (salvo/sincronizado) não muda enquanto alguém está digitando; atualiza ao sair do campo. */
+(function(){
+ function digitando(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.readOnly&&a.closest&&a.closest('#list'))}
+ window.saveDigitando=saveDigitando=function(){clearTimeout(_digT);_digT=setTimeout(function(){_digT=null;save()},3000)};
+ var _sa=window.saveAgora;
+ window.saveAgora=saveAgora=function(ev){if(!_digT)return;if(document.hidden||(ev&&ev.type==='pagehide')){_sa();return}
+  setTimeout(function(){if(digitando())return;_sa()},0)};
+ /* v98: o botão amarelo "pagou uma parte" aparece/some na hora conforme o valor (antes só aparecia depois de sair e voltar,
+    porque ele só era desenhado quando a lista inteira era redesenhada — ex.: valor novo, ou a linha em branco da semana nova) */
+ function sxPartBtn(inp,did,eid){var row=inp&&inp.closest&&inp.closest('.entry');if(!row)return;var e=findE(findD(did),eid);if(!e)return;var need=e.s==='pend'&&e.v>0,has=row.querySelector('.st.part');
+  if(need&&!has){var st=row.querySelector('.st:not(.part)');if(st)st.insertAdjacentHTML('beforebegin','<button class="st part" onclick="openPartial(\''+did+'\',\''+eid+'\')" title="Pagamento parcial" aria-label="Pagou uma parte">'+PARTE+'</button>')}
+  else if(!need&&has)has.remove()}
+ var _vi=window.valInput;window.valInput=valInput=function(inp,did,eid){var x=_vi.apply(this,arguments);try{sxPartBtn(inp,did,eid)}catch(er){}return x};
+ /* valor: ao sair do campo formata e confere como antes; salva junto com o resto (sair da lista, 3 s parado ou app no fundo) */
+ window.valBlur=valBlur=function(inp,did,eid){var e=findE(findD(did),eid);if(!e)return;e.v=parseVal(inp.value);_mark(e);inp.value=fmt(e.v);inp.classList.toggle('neg',e.v<0);updateTotals();saveDigitando();try{cabe(inp);sxPartBtn(inp,did,eid)}catch(x){}
+  setTimeout(function(){if(!digitando())saveAgora()},0)};
+ var IND={s:null,p:null,t:0},_ss=window._setSaved,_sp=window.setPill;
+ function aplica(){IND.t=0;if(digitando())return;if(IND.s!==null){var x=IND.s;IND.s=null;_ss(x)}if(IND.p){var y=IND.p;IND.p=null;_sp.apply(null,y)}}
+ function agenda(){clearTimeout(IND.t);IND.t=setTimeout(aplica,digitando()?0:350)}
+ window._setSaved=_setSaved=function(t){IND.s=t;agenda()};
+ window.setPill=setPill=function(m,t){IND.p=[m,t];agenda()};
+ document.addEventListener('focusout',function(){setTimeout(aplica,30)},true);
+ try{var st=document.getElementById('savedTag'),vt=document.getElementById('verTag');if(st&&vt&&vt.parentNode){var w=document.createElement('div');w.className='sxEst';vt.parentNode.insertBefore(w,vt);w.appendChild(st);w.appendChild(vt)}}catch(e){}
+})();
 try{render()}catch(e){}
 })();
 </script>
