@@ -680,7 +680,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=100; var APP_DATE='23/12/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=101; var APP_DATE='23/12/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -1290,6 +1290,10 @@ function _critTxn(label,mutator,okMsg){
 
 function _ativosDoEstado(st){return _active(st&&st.drivers)}
 function _temMovimentoEstado(st){return _ativosDoEstado(st).some(function(d){return entriesAtivas(d).some(function(e){return (Number(e.v)||0)!==0||String(e.d||'').trim()!==''})||notesAtivas(d).some(function(n){return String(n.t||'').trim()!==''})})}
+/* v101: linha que o fechamento criou e só o app preencheu (semanal puxado do Gestão) não conta; qualquer toque de vocês conta.
+   _mark() soma 1 no seq a cada edição de pessoa: a linha do fechamento nasce sem seq; a parcela automática nasce com 2+i e a observação com 1. */
+function _soDoApp(x,wid){if(x.originCloseId!==wid||x.s==='paid')return false;var id=String(x.id||''),q=Number(x.seq)||0,m;if((m=/^ant_blank_.+_(\d+)$/.exec(id))&&x.t===undefined)return q===2+Number(m[1]);if(/^(mes|ant)_blank_/.test(id))return q===1;return /^blank_/.test(id)&&q===0}
+function _temEdicaoDePessoa(st,wid){return _ativosDoEstado(st).some(function(d){return entriesAtivas(d).some(function(e){return ((Number(e.v)||0)!==0||String(e.d||'').trim()!==''||e.s==='paid')&&!_soDoApp(e,wid)})||notesAtivas(d).some(function(n){return String(n.t||'').trim()!==''&&!_soDoApp(n,wid)})})}
 function _histAtivoEstado(st){return toArr(st&&st.history).filter(function(w){return w&&!w.del})}
 function _histMaisRecenteEstado(st){var h=_histAtivoEstado(st).slice().sort(function(a,b){return (Number(b.at)||0)-(Number(a.at)||0)});return h[0]||null}
 function closeWeek(){
@@ -1428,7 +1432,7 @@ function reopenHist(id){
   _critTxn('Reabrir semana',function(base){
    var wb=_histAtivoEstado(base).filter(function(x){return x.id===wid})[0];if(!wb)return 'Esse fechamento já foi alterado no outro aparelho.';
    var ult=_histMaisRecenteEstado(base);if(!ult||ult.id!==wid)return 'Outro fechamento mais recente já existe.';
-   if(_temMovimentoEstado(base))return 'A semana atual já possui lançamentos. Reabertura bloqueada para não perder dinheiro.';
+   if(_temEdicaoDePessoa(base,wid))return 'A semana '+base.week+' já tem lançamento de vocês. Reabrir agora apagaria isso, então não reabri.';
    /* elimina somente as linhas da semana atual e restaura o snapshot com NOVOS ids;
       os tombstones antigos de rollover nunca podem apagar a restauração. */
    _ativosDoEstado(base).forEach(function(d){entriesAtivas(d).forEach(function(e){e.del=true;e.delReason='period-replace';e.at=ts;e.by=DEV});notesAtivas(d).forEach(function(n){n.del=true;n.delReason='period-replace';n.at=ts;n.by=DEV})});
@@ -1482,11 +1486,13 @@ try{
  localStorage.removeItem(PENDING_RESOLVE_KEY);
 }catch(e){}
 var _sigPronta=null; /* 19/12: assinatura que o salvar acabou de calcular (touch só muda rev/dev, que ela ignora) */
+/* v101: o resumo curto diz a mesma coisa (igual ou diferente) sem ocupar o lugar de uma segunda base no iPhone */
+function _sigCurta(x){x=String(x||'');return x.length+':'+_sx(x)}
 function _setDirty(v){
  SYNC.localDirty=!!v;
  try{
   localStorage.setItem(DIRTY_KEY,v?'1':'0');
-  if(v)localStorage.setItem(DIRTY_SIG_KEY,_sigPronta||_businessSig(state));else localStorage.removeItem(DIRTY_SIG_KEY);
+  if(v)localStorage.setItem(DIRTY_SIG_KEY,_sigCurta(_sigPronta||_businessSig(state)));else localStorage.removeItem(DIRTY_SIG_KEY);
  }catch(e){}
  if(v)_setSaved('Aguardando nuvem…');
  else if(SYNC.remoteLast&&_businessIgual(state,SYNC.remoteLast))_setSaved('Confirmado ✓');
@@ -1690,7 +1696,7 @@ function executarDiagnosticoNuvem(){
   pendingPush:!!SYNC.pendingPush,
   pushInFlight:!!SYNC.pushInFlight,
   dirtyStored:dirtyStored,
-  dirtySigStoredIgualAtual:dirtySigStored?dirtySigStored===_businessSig(state):null,
+  dirtySigStoredIgualAtual:dirtySigStored?dirtySigStored===_sigCurta(_businessSig(state)):null,
   remoteLastDisponivel:!!SYNC.remoteLast,
   remoteLastResumo:SYNC.remoteLast?_syncResumo(SYNC.remoteLast):'',
   localIgualRemoteLast:SYNC.remoteLast?_businessIgual(state,SYNC.remoteLast):false,
@@ -1909,13 +1915,40 @@ function _semUndef(x){
  });
  return o;
 }
+/* v101 (Hudson 23/12/2026): cada semana fechada guardava também tudo o que já tinha sido apagado nas semanas de antes
+   (1,55 de 1,94 milhão de letras). A base passava de 2 milhões, perto do que cabe no iPhone, e ia inteira para a nuvem a cada ✓.
+   Aqui sai só o que está APAGADO e não serve mais de prova; nada vivo é tocado:
+   • semana fechada: fica o que foi apagado depois do fechamento da semana anterior (é o que protege do iPhone atrasado);
+   • da 5ª semana fechada para trás: sai tudo o que está apagado;
+   • lista da semana aberta: fica o que foi apagado nas últimas 4 semanas fechadas.
+   Mora no norm() para os dois lados de toda comparação (este iPhone × nuvem) passarem pela mesma limpeza. */
+var _GUARDA=4;
+function _fechouEm(w){var m=/^close_.+_(\d{13})$/.exec(String(w&&w.id||''));return m?Number(m[1]):0}
+function _semLapide(l,lim){var out=null;for(var i=0;i<l.length;i++){var x=l[i],fora=!!(x&&x.del&&(Number(x.at)||0)<=lim);if(fora){if(!out)out=l.slice(0,i)}else if(out)out.push(x)}return out||l}
+function _enxuga(ds,lim){
+ if(!(lim>0))return ds;var out=[],mud=false;
+ for(var i=0;i<ds.length;i++){var d=ds[i];if(!d){out.push(d);continue}
+  var e0=toArr(d.entries),n0=toArr(d.notes),e=_semLapide(e0,lim),n=_semLapide(n0,lim);
+  if(d.del&&(Number(d.at)||0)<=lim&&!e.length&&!n.length){mud=true;continue}
+  if(e!==e0||n!==n0){var c={};for(var k in d)if(Object.prototype.hasOwnProperty.call(d,k))c[k]=d[k];c.entries=e;c.notes=n;d=c;mud=true}
+  out.push(d)}
+ return mud?out:ds;
+}
+function _enxugaEstado(o){
+ var f=o.history.filter(function(w){return !w.del&&_fechouEm(w)}).map(function(w){return {w:w,t:_fechouEm(w)}}).sort(function(a,b){return b.t-a.t}),rec={};
+ f.slice(0,_GUARDA).forEach(function(x,i){rec[x.w.id]=f[i+1]?f[i+1].t:0});
+ var cheio=f.length>=_GUARDA;
+ o.history.forEach(function(w){var lim=w.del?Infinity:Object.prototype.hasOwnProperty.call(rec,w.id)?rec[w.id]:(cheio&&(!_fechouEm(w)||_fechouEm(w)<f[_GUARDA-1].t)?Infinity:0);w.drivers=_enxuga(w.drivers,lim)});
+ if(cheio)o.drivers=_enxuga(o.drivers,f[_GUARDA-1].t);
+ return o;
+}
 function norm(s){
  if(!s||typeof s!=='object')s={};var sp=(s.syncProbe&&typeof s.syncProbe==='object')?s.syncProbe:null;var o={week:(typeof s.week==='string'?s.week:''),weekAt:Number(s.weekAt)||0,resetAt:Number(s.resetAt)||0,syncEpochV37:Number(s.syncEpochV37)||0,syncEpochV41:Number(s.syncEpochV41)||0,syncEpochV42:Number(s.syncEpochV42)||0,syncProbe:sp?{id:String(sp.id||''),from:String(sp.from||''),createdAt:Number(sp.createdAt)||0,ackBy:String(sp.ackBy||''),ackAt:Number(sp.ackAt)||0,seq:Number(sp.seq)||0,at:Number(sp.at)||0,by:String(sp.by||'')}:null,rev:s.rev||0,dev:s.dev||'',drivers:[],history:[]};
  toArr(s.drivers).forEach(function(d){if(!d)return;var dd={id:d.id||uid(),name:d.name||'',car:d.car||'',color:d.color||'',plate:d.plate||'',ord:Number(d.ord)||0,fm:(d.fm&&typeof d.fm==='object'?JSON.parse(JSON.stringify(d.fm)):{}),seq:Number(d.seq)||0,at:Number(d.at)||0,by:d.by||'',del:!!d.del,delReason:d.delReason||'',entries:[],notes:[]};
   toArr(d.entries).forEach(function(e){if(e)dd.entries.push({id:e.id||uid(),v:(typeof e.v==='number'?e.v:0),d:e.d||'',s:(e.s==='paid'?'paid':'pend'),seq:Number(e.seq)||0,at:Number(e.at)||0,by:e.by||'',del:!!e.del,delReason:e.delReason||'',originCloseId:e.originCloseId||''})});
   toArr(d.notes).forEach(function(n){if(n)dd.notes.push({id:n.id||uid(),t:n.t||'',seq:Number(n.seq)||0,at:Number(n.at)||0,by:n.by||'',del:!!n.del,delReason:n.delReason||'',originCloseId:n.originCloseId||''})});o.drivers.push(dd)
  });
- toArr(s.history).forEach(function(w){if(!w)return;var hh={id:w.id||uid(),periodKey:w.periodKey||_periodKey(w.week,w.closedAt),week:w.week||'',closedAt:w.closedAt||'',paid:w.paid||0,pend:w.pend||0,all:w.all||0,text:w.text||'',drivers:toArr(w.drivers),seq:Number(w.seq)||0,at:Number(w.at)||0,by:w.by||'',del:!!w.del,delReason:w.delReason||''};/* v50 origem B: só define carried quando existir de fato. Antes gravava carried:undefined em histórico antigo e o Firebase rejeitava o objeto inteiro. */if(typeof w.carried==='number')hh.carried=w.carried;o.history.push(hh)});return o;
+ toArr(s.history).forEach(function(w){if(!w)return;var hh={id:w.id||uid(),periodKey:w.periodKey||_periodKey(w.week,w.closedAt),week:w.week||'',closedAt:w.closedAt||'',paid:w.paid||0,pend:w.pend||0,all:w.all||0,text:w.text||'',drivers:toArr(w.drivers),seq:Number(w.seq)||0,at:Number(w.at)||0,by:w.by||'',del:!!w.del,delReason:w.delReason||''};/* v50 origem B: só define carried quando existir de fato. Antes gravava carried:undefined em histórico antigo e o Firebase rejeitava o objeto inteiro. */if(typeof w.carried==='number')hh.carried=w.carried;o.history.push(hh)});return _enxugaEstado(o);
 }
 function syncCfg(){try{return JSON.parse(localStorage.getItem('guimas_sync')||'null')}catch(e){return null}}
 
@@ -2264,13 +2297,17 @@ function _resolverSyncNuvemAgora(){
    iOS, se o navegador mantiver um INPUT artificialmente focado sem nenhuma digitação
    recente, o redraw é liberado após 4 s. */
 var _v48LastInputAt=0;
+/* v101: quem está com o teclado aberto na lista não perde o campo nem as letras; a tela atualiza quando sair do campo.
+   A saída dos 4 s continua valendo só para o que ela foi feita: campo que o iPhone deixa marcado com o teclado já fechado. */
+function _naLista(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.readOnly&&a.closest&&a.closest('#list'))}
+function _tecladoAberto(){try{var v=window.visualViewport;return !!(v&&Math.max(window.innerHeight,document.documentElement.clientHeight)-v.height>120)}catch(e){return false}}
 try{
  document.addEventListener('input',function(){_v48LastInputAt=_ag()},true);
- document.addEventListener('focusout',function(){setTimeout(function(){if(SYNC.renderDeferred){SYNC.renderDeferred=false;filter='all';render();_toastSync();_refreshSyncPill()}},80)},true);
+ document.addEventListener('focusout',function(){setTimeout(function(){if(SYNC.renderDeferred&&!_naLista()){SYNC.renderDeferred=false;filter='all';render();_toastSync();_refreshSyncPill()}},80)},true);
 }catch(e){}
 setInterval(function(){
  if(!SYNC.renderDeferred)return;
- if(!inputFocused()||(_ag()-_v48LastInputAt>4000)){
+ if(!inputFocused()||(_ag()-_v48LastInputAt>4000&&!(_naLista()&&_tecladoAberto()))){
   SYNC.renderDeferred=false;filter='all';render();_toastSync();_refreshSyncPill();
  }
 },500);
@@ -3668,5 +3705,76 @@ try{render()}catch(e){}
 :root.sx:is(#sxA,html) body:is(#sxB,body) #list .who input:focus{border-radius:5px!important;box-shadow:0 0 0 3px var(--card2),0 0 0 4.5px rgba(242,243,244,.42)!important;position:relative;z-index:3}
 :root.sx:is(#sxA,html) body:is(#sxB,body) #list .who input[readonly]:focus{background:none!important;box-shadow:none!important}
 </style>
+<style id="s101Css">
+/* ===== v101 (Hudson 23/12/2026): lupa para achar motorista e busca no histórico ===== */
+.s1R{display:flex;gap:8px;align-items:stretch;margin-bottom:14px}.s1R .sxSeg{flex:1;min-width:0;margin:0}
+.s1L{flex:0 0 46px;border:1px solid var(--bord);border-radius:16px;background:var(--card);box-shadow:var(--hi);color:var(--tx2);display:grid;place-items:center;padding:0;cursor:pointer}.s1L svg{width:19px;height:19px}.s1L.on{background:var(--tx);color:#0A0B0D}
+.s1B{position:relative;margin:-4px 0 14px}.s1B>svg{position:absolute;left:15px;top:14px;width:18px;height:18px;color:var(--tx3);pointer-events:none}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .s1B input{width:100%!important;box-sizing:border-box!important;height:46px!important;margin:0!important;padding:0 44px 0 43px!important;border-radius:23px!important;border:1px solid var(--bord)!important;background:var(--card)!important;color:var(--tx)!important;font:500 16px/1 var(--disp)!important;outline:none!important;box-shadow:none!important;-webkit-appearance:none}
+:root.sx:is(#sxA,html) body:is(#sxB,body) .s1B input:focus{border-color:rgba(242,243,244,.45)!important}.s1B input::placeholder{color:var(--tx3)}
+.s1B button{position:absolute;right:5px;top:5px;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--tx2);display:grid;place-items:center;padding:0}.s1B button svg{width:16px;height:16px}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .card.s1X{display:none!important}
+/* histórico */
+.s1T{font:300 40px/1.05 var(--disp);letter-spacing:-1.4px;margin:2px 0 2px;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}.s1T+small{display:block;font-size:13.5px;color:var(--tx2);margin-bottom:12px}
+.s1C{background:var(--card);border:1px solid var(--bord);border-radius:20px;box-shadow:var(--hi);padding:2px 14px;margin:0 0 12px;color:var(--tx)}.s1I{display:flex;align-items:baseline;gap:11px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);font:600 15px/1.25 var(--disp)}.s1I:first-child{border-top:0}.s1I .g{flex:1;min-width:0;overflow-wrap:anywhere}.s1I small{display:block;font-size:12.5px;font-weight:500;color:var(--tx2);margin-top:2px;line-height:1.4}.s1I .v{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.s1I .f{color:var(--bad)}
+.s1N{font-size:14.5px;color:var(--tx2);text-align:center;padding:22px 10px;line-height:1.45}
+</style>
+<script id="s101Js">
+/* ===== v101 =====
+   A lista, a edição direto na linha e o histórico continuam como sempre foram. Nenhum valor guardado muda.
+   1. Lupa ao lado das abas: acha o motorista pelo nome, placa ou carro.
+   2. Travado: tocar no ✓ pergunta se quer destravar e já marca.
+   3. Histórico: busca em cima da lista, com tudo o que o motorista já pagou.
+   4. Carro e cor escritos do mesmo jeito em todos os cartões (só na tela). */
+(function(){
+function sv(p,w){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
+var LUPA=sv('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',2.1),FE=sv('<path d="M7 7l10 10M17 7L7 17"/>',2.4);
+function $(i){return document.getElementById(i)}
+function sem(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function bate(ps,t){t=sem(t);var j=t.replace(/ /g,'');return ps.every(function(p){return t.indexOf(p)>=0||j.indexOf(p)>=0})}
+function pal(q){return sem(q).split(' ').filter(Boolean)}
+
+/* ---------- 4. carro e cor: "GRAND SIENA 2019 · BRANCO " aparece "Grand Siena 2019 · Branco" ---------- */
+function bonito(t){return String(t||'').trim().replace(/[A-Za-zÀ-ÿ]+/g,function(w,i,s){if(w.length<2||/\d/.test(s.charAt(i-1)+s.charAt(i+w.length)))return w;return w===w.toUpperCase()?w.charAt(0)+w.slice(1).toLowerCase():w})}
+var cv=null;
+function largura(i){try{if(!cv)cv=document.createElement('canvas').getContext('2d');var cs=getComputedStyle(i);cv.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;i.style.setProperty('width',Math.ceil(cv.measureText(i.value||i.placeholder||'').width+8)+'px','important')}catch(e){}}
+function nomes(){[].forEach.call(document.querySelectorAll('#list .carrow input[readonly]'),function(i){var b=bonito(i.value);if(b!==i.value){i.value=b;largura(i)}})}
+/* digitar à mão: volta o texto como está guardado, para não trocar nada sem querer */
+var mn0=window._ccManual;if(typeof mn0==='function')window._ccManual=_ccManual=function(){try{var d=findD(CC.did),c=d&&$('card-'+CC.did);if(c){var a=c.querySelector('input.car'),b=c.querySelector('input.cor');if(a)a.value=d.car;if(b)b.value=d.color}}catch(e){}return mn0.apply(this,arguments)};
+
+/* ---------- 1. lupa ---------- */
+var S={ab:false,q:'',seg:'all'};
+function filtra(){var ps=pal(S.q),v=0;driversAtivos().forEach(function(d){var c=$('card-'+d.id);if(!c)return;var x=ps.length&&!bate(ps,[d.name,d.plate,d.car,d.color].join(' '));c.classList.toggle('s1X',!!x);if(!x)v++});
+ var o=$('s1Vz');if(o)o.remove();if(ps.length&&!v){var t=$('sxTopo');if(t)t.insertAdjacentHTML('afterend','<div class="sxVazio" id="s1Vz">Ninguém com "'+esc(S.q)+'" nesta semana</div>')}}
+function topo(){var s=$('sxSegC');if(!s)return;var r=document.createElement('div');r.className='s1R';s.parentNode.insertBefore(r,s);r.appendChild(s);r.insertAdjacentHTML('beforeend','<button type="button" class="s1L'+(S.ab?' on':'')+'" onclick="s1Busca()" aria-label="Achar motorista">'+LUPA+'</button>');
+ if(S.ab){r.insertAdjacentHTML('afterend','<div class="s1B">'+LUPA+'<input id="s1Q" placeholder="Nome, placa ou carro" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"><button type="button" onclick="s1Busca()" aria-label="Fechar busca">'+FE+'</button></div>');var i=$('s1Q');i.value=S.q;i.addEventListener('input',function(){S.q=this.value;filtra()});i.addEventListener('keydown',function(e){if(e.key==='Enter')this.blur()})}}
+window.s1Busca=function(){S.ab=!S.ab;S.q='';var ab=S.ab;if(ab&&S.seg!=='all'){sg0('all');S.seg='all'}render();if(ab){var i=$('s1Q');if(i)i.focus()}};
+var sg0=window.sxSeg;window.sxSeg=function(f){S.ab=false;S.q='';S.seg=f;return sg0.apply(this,arguments)};
+var r0=window.render,nr=function(){var x=r0.apply(this,arguments);try{nomes();topo();filtra()}catch(e){}return x};nr._sgx=1;nr._cc=1;window.render=render=nr;
+
+/* ---------- 2. travado ---------- */
+[['tgl','Destravar e marcar'],['openPartial','Destravar']].forEach(function(k){var f=window[k[0]];if(typeof f!=='function')return;window[k[0]]=function(){if(!LOCK)return f.apply(this,arguments);var a=arguments;
+ ask('Está travado','Quer liberar a edição e continuar?\n\nDepois é só tocar em Concluir.',k[1],function(){LOCK=false;updateLockUI();window[k[0]].apply(window,a)})}});
+
+/* ---------- 3. busca no histórico ---------- */
+var H={q:''};
+function partes(es){var s=es.filter(function(e){return e.v});if(!s.length)return '';if(s.length===1)return esc(String(s[0].d||'').trim());return s.map(function(e){return esc(String(e.d||'').trim()||'semanal')+' '+fmt(e.v)}).join('<br>')}
+function linha(d,es,ini,ab){var p=0,f=0;es.forEach(function(e){if(e.s==='paid')p+=e.v;else f+=e.v});var c=[bonito(d.car),String(d.plate||'').trim().replace(/-/g,'\u2011')].filter(Boolean).join(' · '),t=[esc([ini,c].filter(Boolean).join(' · ')),partes(es)].filter(Boolean).join('<br>');
+ return '<div class="s1I"><span class="g">'+esc(String(d.name||'').trim()||'sem nome')+(t?'<small>'+t+'</small>':'')+'</span><span class="v">'+(p||!f?fmt(p):'')+(f?'<small class="f">'+(ab?'falta ':'faltou ')+fmt(f)+'</small>':'')+'</span></div>'}
+/* nome, placa ou carro: tudo o que o motorista pagou; outra palavra (multa, caução): só os lançamentos com ela */
+function busca(q){var ps=pal(q),r=[],tot=0,sm={};function ve(ds,rot,k){_ordenaDrivers(ds).forEach(function(d){var id=[d.name,d.plate,d.car].join(' '),es=entriesAtivas(d).filter(function(e){return e.v});if(!bate(ps,id))es=es.filter(function(e){return bate(ps,id+' '+(e.d||''))&&ps.some(function(p){return bate([p],e.d)})});if(!es.length)return;es.forEach(function(e){if(e.s==='paid'){tot+=e.v;sm[k]=1}});r.push(linha(d,es,rot,k==='aberta'))})}
+ ve(state.drivers,'Semana '+state.week+', aberta','aberta');histOrdenado().forEach(function(w){ve(w.drivers,'Semana '+w.week,w.id)});
+ if(!r.length)return '<div class="s1N">Nada com "'+esc(q)+'" nas semanas guardadas.</div>';var n=Object.keys(sm).length;
+ return '<div class="s1T">'+fmt(tot)+'</div><small>recebido em '+n+' semana'+(n!==1?'s':'')+', contando a aberta</small><div class="s1C">'+r.slice(0,150).join('')+'</div>'+(r.length>150?'<div class="s1N">Mostrando os 150 mais recentes. O total conta todos.</div>':'')}
+/* a lista das semanas fica como sempre foi (Ver, Copiar, Editar, Reabrir, Excluir); enquanto tem algo escrito na busca, o resultado aparece no lugar dela */
+function achar(){var l=$('histList'),g=$('sxHistC'),r=$('s1HR');if(!l||!r)return;var b=pal(H.q).join('').length>1;r.innerHTML=b?busca(H.q):'';l.style.display=b?'none':'';if(g)g.style.display=b?'none':''}
+var oh0=window.openHistory;window.openHistory=openHistory=function(){var ja=$('ovHist').classList.contains('open'),x=oh0.apply(this,arguments);try{var el=$('histList'),q=$('s1HQ'),g=$('sxHistC');
+ if(!q){(g||el).insertAdjacentHTML('beforebegin','<div class="s1B" style="margin:4px 0 12px">'+LUPA+'<input id="s1HQ" placeholder="Quanto o motorista já pagou" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></div><div id="s1HR"></div>');q=$('s1HQ');q.addEventListener('input',function(){H.q=this.value.trim();achar()});q.addEventListener('keydown',function(e){if(e.key==='Enter')this.blur()})}
+ else if(g&&g.compareDocumentPosition(q)&4){g.parentNode.insertBefore(q.parentNode,g);g.parentNode.insertBefore($('s1HR'),g)}
+ if(!ja){H.q='';q.value=''}achar()}catch(e){}return x};
+try{render()}catch(e){}
+})();
+</script>
+
 </body>
 </html>
