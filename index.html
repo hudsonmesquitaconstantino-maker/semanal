@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="GuimasCar">
 <link rel="apple-touch-icon" sizes="512x512" href="654E0F71-57E7-4657-A6EB-DAC27BAF451A.png?v=2">
-<link rel="icon" type="image/png" href="icone.png">
+<link rel="icon" type="image/png" href="654E0F71-57E7-4657-A6EB-DAC27BAF451A.png?v=2">
 <title>Semanal Guimas</title>
 <style>
 :root{
@@ -553,9 +553,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <button class="addDriver" onclick="addDriver()">+ Adicionar motorista</button>
 
 <div class="bottombar">
-  <button class="btn primary" onclick="openWhats()"><span class="bi">↗</span><span>WhatsApp</span></button>
-  <span class="lockpill" id="lockPill" onclick="toggleLock()" role="button" aria-label="Bloquear ou desbloquear edição">🔒</span>
-  <button class="btn ghost" onclick="openMenu()"><span class="bi">☰</span><span>Menu</span></button>
+  <div class="ilha" id="ilha"></div>
 </div>
 
 <!-- Menu -->
@@ -564,11 +562,12 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
     <button class="close" onclick="document.getElementById('ovMenu').classList.remove('open')">✕</button>
     <h3>Menu</h3>
     <div class="menu">
-      <button onclick="document.getElementById('ovMenu').classList.remove('open');openHistory()">📚 Histórico de semanas</button>
-      <button onclick="document.getElementById('ovMenu').classList.remove('open');closeWeek()">🔒 Fechar semana (salvar no histórico e zerar)</button>
-      <button onclick="document.getElementById('ovMenu').classList.remove('open');exportBackup()">💾 Exportar backup (arquivo)</button>
-      <button onclick="document.getElementById('fileInput').click()">📂 Importar backup</button>
-      <button onclick="document.getElementById('ovMenu').classList.remove('open');openSync()">🔄 Sincronização entre aparelhos</button>
+      <button onclick="document.getElementById('ovMenu').classList.remove('open');openHistory()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7.500v5l3.200 2"/></svg>Histórico de semanas</button>
+      <button onclick="document.getElementById('ovMenu').classList.remove('open');closeWeek()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4M9 15l2.200 2.200L15.500 13"/></svg><span>Fechar semana<small>salva no histórico e abre a próxima</small></span></button>
+      <button onclick="document.getElementById('ovMenu').classList.remove('open');openWhats()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.300-4A8.300 8.300 0 1 1 8 18.700z"/><path d="M9 9.500c.3 2.800 2.700 5.200 5.500 5.500"/></svg>Resumo para o WhatsApp</button>
+      <button onclick="document.getElementById('ovMenu').classList.remove('open');exportBackup()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 7.500 12 3.500l4 4"/><path d="M5 13v5.500A1.500 1.500 0 0 0 6.500 20h11a1.500 1.500 0 0 0 1.500-1.500V13"/></svg>Exportar backup</button>
+      <button onclick="document.getElementById('fileInput').click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11.500l4 4 4-4"/><path d="M5 13v5.500A1.500 1.500 0 0 0 6.500 20h11a1.500 1.500 0 0 0 1.500-1.500V13"/></svg>Importar backup</button>
+      <button onclick="document.getElementById('ovMenu').classList.remove('open');openSync()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.300-4M4 4v4h4M4 13a8 8 0 0 0 14.300 4M20 20v-4h-4"/></svg>Sincronização entre aparelhos</button>
     </div>
   </div>
 </div>
@@ -681,7 +680,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=98; var APP_DATE='22/12/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=99; var APP_DATE='23/12/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -747,19 +746,17 @@ function keepScreenStill(fn){
 }
 function toggleLock(){
  if(LOCK){
-  ask('Destravar edição','Com a edição liberada é possível marcar pagamentos (✅❌ e 💰), alterar valores, nomes e placas, excluir lançamentos e motoristas.\n\nTrave novamente ao terminar.','Destravar',function(){
-   LOCK=false; keepScreenStill(updateLockUI); toast('🔓 Edição liberada — trave ao terminar');
+  ask('Destravar edição','Com a edição liberada é possível marcar pagamentos (✅❌ e 💰), alterar valores, nomes e placas, excluir lançamentos e motoristas.\n\nToque em Concluir ao terminar.','Destravar',function(){
+   LOCK=false; keepScreenStill(updateLockUI); toast('Edição liberada. Toque em Concluir quando terminar');
   });
  }else{
-  LOCK=true; keepScreenStill(updateLockUI); toast('🔒 Valores protegidos');
+  LOCK=true; keepScreenStill(updateLockUI); toast('Valores protegidos');
  }
 }
 function updateLockUI(){
  try{
   document.body.classList.toggle('locked',LOCK);
-  var p=document.getElementById('lockPill');
-  p.className='lockpill'+(LOCK?'':' open');
-  p.textContent=LOCK?'🔒':'🔓';
+  if(window.ilhaPinta)ilhaPinta();
  }catch(e){}
 }
 var state=null, saveTimer=null, uid=function(){return Math.random().toString(36).slice(2,9)};
@@ -1148,8 +1145,8 @@ function fld(did,f,v){var d=findD(did);if(!d)return;d[f]=v;_markField(d,f);saveD
 function entD(did,eid,v){var e=findE(findD(did),eid);if(!e)return;e.d=v;_mark(e);saveDigitando()}
 function noteT(did,nid,v){var d=findD(did);if(!d)return;var n=notesAtivas(d).filter(function(x){return x.id===nid})[0];if(!n)return;n.t=v;_mark(n);saveDigitando()}
 function valInput(inp,did,eid){var e=findE(findD(did),eid);if(!e)return;e.v=parseVal(inp.value);_mark(e);updateTotals();saveDigitando()}
-function valBlur(inp,did,eid){var e=findE(findD(did),eid);if(!e)return;e.v=parseVal(inp.value);_mark(e);inp.value=fmt(e.v);inp.classList.toggle('neg',e.v<0);updateTotals();save()}
-function tgl(did,eid){if(LOCK){toast('🔒 Travado — toque no cadeado para liberar');return}var e=findE(findD(did),eid);if(!e)return;e.s=(e.s==='paid'?'pend':'paid');_mark(e);save();render()}
+function valBlur(inp,did,eid){var e=findE(findD(did),eid);if(!e)return;var nv=parseVal(inp.value);if(nv!==e.v){e.v=nv;_mark(e)}/* v99: só entrar e sair do campo não conta como edição */inp.value=fmt(e.v);inp.classList.toggle('neg',e.v<0);updateTotals();save()}
+function tgl(did,eid){if(LOCK){toast('🔒 Travado: toque em Editar para liberar');return}var e=findE(findD(did),eid);if(!e)return;e.s=(e.s==='paid'?'pend':'paid');_mark(e);save();render()}
 function addEnt(did){var d=findD(did);if(!d)return;var e={id:uid(),v:0,d:'',s:'pend',at:_ag(),by:DEV,del:false};d.entries.push(e);_mark(d);save();render()}
 function _persistDeleteNow(msg){
  /* Exclusão é operação financeira importante: grava local imediatamente e,
@@ -1179,7 +1176,7 @@ function delDriver(did){var d=findD(did);if(!d)return;ask('Remover motorista','R
 /* ---------- Pagamento parcial ---------- */
 var PART={did:null,eid:null};
 function openPartial(did,eid){
- if(LOCK){toast('🔒 Travado — toque no cadeado para liberar');return;}
+ if(LOCK){toast('🔒 Travado: toque em Editar para liberar');return;}
  var e=findE(findD(did),eid); if(!e)return;
  PART.did=did; PART.eid=eid;
  document.getElementById('pInfo').textContent='Lançamento pendente: '+fmt(e.v)+(e.d?' ('+e.d+')':'')+' — '+(findD(did).name||'motorista');
@@ -3609,7 +3606,7 @@ var _oh=window.openHistory;window.openHistory=openHistory=function(){var x=_oh.a
   else if(!need&&has)has.remove()}
  var _vi=window.valInput;window.valInput=valInput=function(inp,did,eid){var x=_vi.apply(this,arguments);try{sxPartBtn(inp,did,eid)}catch(er){}return x};
  /* valor: ao sair do campo formata e confere como antes; salva junto com o resto (sair da lista, 3 s parado ou app no fundo) */
- window.valBlur=valBlur=function(inp,did,eid){var e=findE(findD(did),eid);if(!e)return;e.v=parseVal(inp.value);_mark(e);inp.value=fmt(e.v);inp.classList.toggle('neg',e.v<0);updateTotals();saveDigitando();try{cabe(inp);sxPartBtn(inp,did,eid)}catch(x){}
+ window.valBlur=valBlur=function(inp,did,eid){var e=findE(findD(did),eid);if(!e)return;var nv=parseVal(inp.value);if(nv!==e.v){e.v=nv;_mark(e)}/* v99: só entrar e sair do campo não conta como edição */inp.value=fmt(e.v);inp.classList.toggle('neg',e.v<0);updateTotals();saveDigitando();try{cabe(inp);sxPartBtn(inp,did,eid)}catch(x){}
   setTimeout(function(){if(!digitando())saveAgora()},0)};
  var IND={s:null,p:null,t:0},_ss=window._setSaved,_sp=window.setPill;
  function aplica(){IND.t=0;if(digitando())return;if(IND.s!==null){var x=IND.s;IND.s=null;_ss(x)}if(IND.p){var y=IND.p;IND.p=null;_sp.apply(null,y)}}
@@ -3620,6 +3617,48 @@ var _oh=window.openHistory;window.openHistory=openHistory=function(){var x=_oh.a
  try{var st=document.getElementById('savedTag'),vt=document.getElementById('verTag');if(st&&vt&&vt.parentNode){var w=document.createElement('div');w.className='sxEst';vt.parentNode.insertBefore(w,vt);w.appendChild(st);w.appendChild(vt)}}catch(e){}
 })();
 try{render()}catch(e){}
+})();
+</script>
+
+<style id="ilhaCss">
+/* ===== v99: barra de baixo = uma ilha só, que mostra o próximo passo da semana =====
+   travado: quanto falta + Editar · editando: + Motorista + Concluir · tudo pago: Fechar semana. O WhatsApp foi para o Menu. */
+.ilha{position:relative;display:flex;align-items:center;gap:6px;width:100%;max-width:560px;margin:0 auto;height:66px;padding:6px;border-radius:33px;overflow:hidden;color:#F2F3F4;
+ background:rgba(26,27,31,.9);-webkit-backdrop-filter:blur(30px) saturate(1.5);backdrop-filter:blur(30px) saturate(1.5);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.6);transition:box-shadow .4s}
+.ilha.edita{box-shadow:inset 0 1px 0 rgba(200,255,220,.3),inset 0 0 0 1px rgba(142,209,170,.5),0 18px 40px rgba(0,0,0,.6),0 0 30px rgba(142,209,170,.14)}
+.ilha button{appearance:none;-webkit-appearance:none;border:0;background:none;color:inherit;font:600 16px/1.1 -apple-system,system-ui,Inter,sans-serif;height:54px;border-radius:27px;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform .25s cubic-bezier(.32,.72,0,1),background .3s}
+.ilha button:active{transform:scale(.95)}.ilha svg{width:20px;height:20px;flex:none}
+.ilha .iSt{flex:1 1 auto;min-width:0;flex-direction:column;align-items:flex-start;gap:3px;padding:0 6px 0 18px;white-space:nowrap}
+.ilha .iSt small{font-size:12.500px;font-weight:500;color:#A9ACB4}.ilha .iSt b{font-size:19px;font-weight:600;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.ilha .iAd{flex:1 1 auto}.ilha .iGo{flex:0 0 auto;padding:0 22px;background:#F2F3F4;color:#0B0C0E}
+.ilha .iGo.ok{background:linear-gradient(#A6E6BE,#7CC79A);color:#06251A}.ilha .iGo.toda{flex:1 1 auto}
+.ilha .iMn,.ilha .iCd{flex:0 0 54px;background:rgba(255,255,255,.08)}
+.ilha .iPr{position:absolute;left:24px;right:24px;bottom:0;height:2px;border-radius:2px;background:rgba(255,255,255,.08)}.ilha .iPr i{display:block;height:100%;border-radius:2px;background:#8ED1AA;transition:width .6s cubic-bezier(.32,.72,0,1)}
+.ilha .iTr{animation:ilhaTr .35s cubic-bezier(.32,.72,0,1)}@keyframes ilhaTr{from{opacity:0;transform:translateY(8px)}}
+#ovMenu .menu>button{display:flex!important;align-items:center;gap:14px;text-align:left}#ovMenu .menu svg{width:22px;height:22px;flex:none;color:#B4B6BD}#ovMenu .menu small{display:block;font-size:13px;font-weight:400;color:#A1A1A8;margin-top:2px}
+@media(max-width:380px){.ilha .iGo{padding:0 16px}.ilha .iSt b{font-size:17px}.ilha .iSt{padding-left:14px}}
+@media(prefers-reduced-motion:reduce){.ilha *{animation:none!important;transition:none!important}}
+</style>
+<script id="ilhaJs">
+(function(){
+ var CAD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.500" width="14" height="10" rx="3"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg>',
+  OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 12.500l4.200 4.200L18.500 7.800"/></svg>',
+  MAIS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  MN='<button class="iMn" onclick="openMenu()" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></svg></button>';
+ var modo='',so=false;
+ /* fechar a semana direto da ilha: a trava só abre durante a pergunta; quem confirma é a janela de sempre */
+ window.ilhaFechar=function(){var t=LOCK;LOCK=false;try{closeWeek()}finally{LOCK=t}};
+ window.ilhaFalta=function(){so=!so;sxSeg(so?'pend':'all');var s=document.getElementById('afScroll');if(s)s.scrollTop=0;try{window.scrollTo(0,0)}catch(e){}};
+ window.ilhaPinta=function(){var el=document.getElementById('ilha');if(!el||!state)return;var t=totals(driversAtivos()),pago=t.pend<=0&&t.paid>0,m=!LOCK?'edita':(pago?'fecha':'trava'),n=m!==modo;
+  if(n){modo=m;el.className='ilha '+m;
+   el.innerHTML=m==='edita'?'<button class="iAd iTr" onclick="addDriver()">'+MAIS+'Motorista</button><button class="iGo ok iTr" onclick="toggleLock()">'+OK+'Concluir</button>'+MN:
+    m==='fecha'?'<button class="iCd iTr" onclick="toggleLock()" aria-label="Editar">'+CAD+'</button><button class="iGo ok toda iTr" onclick="ilhaFechar()">'+OK+'Tudo pago, fechar semana</button>'+MN:
+    '<button class="iSt iTr" onclick="ilhaFalta()" aria-label="Ver só quem falta"><small>Falta receber</small><b></b></button><button class="iGo iTr" onclick="toggleLock()">'+CAD+'Editar</button>'+MN+'<span class="iPr"><i></i></span>'}
+  if(m==='trava'){var b=el.querySelector('.iSt b'),v=fmt(t.pend);if(b.textContent!==v)b.textContent=v;el.querySelector('.iPr i').style.width=(t.all>0?t.paid/t.all*100:0).toFixed(1)+'%'}};
+ var u=window.updateTotals;window.updateTotals=updateTotals=function(){var x=u.apply(this,arguments);try{ilhaPinta()}catch(e){}return x};
+ var s=window.sxSeg;window.sxSeg=function(f){so=f==='pend';return s.apply(this,arguments)};
+ ilhaPinta();
 })();
 </script>
 
