@@ -680,7 +680,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 
 <script>
 'use strict';
-var APP_VER=99; var APP_DATE='23/12/2026'; // versão desta construção — o verificador compara com a do site
+var APP_VER=100; var APP_DATE='23/12/2026'; // versão desta construção — o verificador compara com a do site
 var KEY='guimas_semanal_v2';
 function safeToReload(){
  try{
@@ -3662,5 +3662,11 @@ try{render()}catch(e){}
 })();
 </script>
 
+<style id="s100Css">
+/* v100 (Hudson 23/12): tocar em nome, carro e cor abre um contorno com respiro, sem cortar nem encostar na letra */
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who .carrow:focus-within{overflow:visible!important}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who input:focus{border-radius:5px!important;box-shadow:0 0 0 3px var(--card2),0 0 0 4.5px rgba(242,243,244,.42)!important;position:relative;z-index:3}
+:root.sx:is(#sxA,html) body:is(#sxB,body) #list .who input[readonly]:focus{background:none!important;box-shadow:none!important}
+</style>
 </body>
 </html>
